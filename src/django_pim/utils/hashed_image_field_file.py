@@ -18,6 +18,11 @@ from django.db.models.fields.files import ImageField, ImageFieldFile
 logger = logging.getLogger(__name__)
 
 
+def sniff_mime_type(file_path: str) -> str:
+    """MIME type of the file's content (libmagic); the stored extension is derived from it."""
+    return magic.from_file(file_path, mime=True)
+
+
 class HashedImageFieldFile(ImageFieldFile):
     def _compute_hash(self, content):
         hash_func = hashlib.sha256()
@@ -35,7 +40,7 @@ class HashedImageFieldFile(ImageFieldFile):
             import mimetypes
             pprint.pprint(mimetypes.types_map)
         """
-        mime = magic.from_file(file_path, mime=True)
+        mime = sniff_mime_type(file_path)
         mime_to_ext = {  # fix, bo mimetype nie dziala z webp
             "image/gif": ".gif",
             "image/jpeg": ".jpg",

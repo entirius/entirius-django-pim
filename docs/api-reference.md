@@ -1235,3 +1235,10 @@ pim/admin/
 - **Global + channel read** (Features, Feature Sets, Attributes Groups): writes global, reads both
 - **Global only** (Attributes, Link Types, Files Categories): composite key or idx/code
 - **Upload endpoints** (Pictures, Files): global, SHA1 dedup, multipart
+- **Upload types** are decided on the file content (libmagic), never on the uploaded name or Content-Type, before
+  the SHA1 dedup and before anything is stored. Pictures: the sniffed MIME type must be in
+  `PIM_ALLOWED_PICTURE_MIME_TYPES` (default `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `image/avif`).
+  Files: the extension the file is stored with must be in `PIM_ALLOWED_FILE_EXTENSIONS` (default `pdf, txt, csv,
+  jpg, jpeg, png, gif, webp, doc, docx, xls, xlsx, odt, ods, zip, mp4`; case-insensitive, leading dot optional).
+  Another type is a 400 `VALIDATION_ERROR` naming the allowed types. Both settings apply to every upload through
+  the service, including the upload + link routes and the enrichment adapter.

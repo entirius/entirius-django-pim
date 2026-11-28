@@ -16,9 +16,11 @@ from django.core.files import File
 from django.db import transaction
 from django.db.models import QuerySet
 
+from .. import settings
 from ..exceptions import InvalidRequestError
 from ..models import Channel, Files, FilesCategory, Product, ProductFile
 from ..models.files import FileRoleEnum
+from ..utils.hashed_doc_field_file import stored_extension
 from ..utils.temp_suffix import safe_temp_suffix
 
 FILE_TYPE_MAP = {
@@ -66,6 +68,16 @@ def _resolve_file_type(file_type_str: str | None) -> int:
     return ft
 
 
+def _require_allowed_file_type(file_path: str) -> None:
+    """Refuse a file whose stored extension (from the sniffed type) is not in ``PIM_ALLOWED_FILE_EXTENSIONS``."""
+    extension = (stored_extension(file_path) or "").lstrip(".").lower()
+    allowed = settings.PIM_ALLOWED_FILE_EXTENSIONS
+    if extension not in allowed:
+        raise InvalidRequestError(
+            f"File type '{extension or 'unknown'}' is not allowed. Allowed types: {', '.join(sorted(allowed))}"
+        )
+
+
 @transaction.atomic
 def upload_file(
     file_obj,
@@ -78,6 +90,9 @@ def upload_file(
     Upload a file with SHA1 deduplication.
 
     If a File with the same SHA1 already exists, returns the existing one.
+    The extension the file is stored with (from its sniffed type) must be in
+    ``PIM_ALLOWED_FILE_EXTENSIONS`` (checked before the deduplication and before anything is
+    stored), else ``InvalidRequestError``.
 
     Args:
         file_obj: Django UploadedFile object
@@ -94,18 +109,6 @@ def upload_file(
         sha1.update(chunk)
     sha1_hex = sha1.hexdigest()
 
-    existing = Files.objects.filter(sha1=sha1_hex).first()
-    if existing:
-        return existing
-
-    category = None
-    if file_category_code:
-        category = FilesCategory.objects.get(code=file_category_code)
-
-    file_type_enum = _resolve_file_type(file_type)
-    if file_type_enum == FileRoleEnum.UNDEFINED and file_obj.name:
-        file_type_enum = _detect_file_type_from_name(file_obj.name)
-
     file_obj.seek(0)
 
     # Write to a temp file so HashedFileFieldFile can use magic.from_file()
@@ -115,6 +118,19 @@ def upload_file(
         tmp_path = tmp.name
 
     try:
+        _require_allowed_file_type(tmp_path)
+        existing = Files.objects.filter(sha1=sha1_hex).first()
+        if existing:
+            return existing
+
+        category = None
+        if file_category_code:
+            category = FilesCategory.objects.get(code=file_category_code)
+
+        file_type_enum = _resolve_file_type(file_type)
+        if file_type_enum == FileRoleEnum.UNDEFINED and file_obj.name:
+            file_type_enum = _detect_file_type_from_name(file_obj.name)
+
         f = Files(
             file_category=category,
             original_file_name=file_obj.name,
