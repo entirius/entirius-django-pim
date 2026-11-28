@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Changed
+
+- Picture uploads (`pictures/upload/`, upload + link on `products/<sku>/pictures/`, and the enrichment adapter's
+  picture apply) accept only the listed picture types, decided on the file content, not on its name or
+  Content-Type: `PIM_ALLOWED_PICTURE_MIME_TYPES`, default `image/jpeg`, `image/png`, `image/webp`, `image/gif`,
+  `image/avif`. Any other type is a 400 naming the allowed types, and nothing is stored. A shop that uploads other
+  types, e.g. SVG, adds them to the setting.
+- Product file uploads (`files/upload/`, upload + link on `products/<sku>/files/`, the enrichment adapter's video
+  apply) accept only the listed extensions, checked against the extension the file is stored with (derived from its
+  content, not its name): `PIM_ALLOWED_FILE_EXTENSIONS`, default `pdf, txt, csv, jpg, jpeg, png, gif, webp, doc,
+  docx, xls, xlsx, odt, ods, zip, mp4`. Any other type (e.g. HTML or SVG) is a 400 naming the allowed types, and
+  nothing is stored. A shop that uploads other types adds them to the setting.
+- Both checks run before the SHA1 deduplication: re-uploading the content of a file stored earlier under a type no
+  longer listed is refused too. Files and pictures already stored are not touched.
+
 ### Fixed
 
 - Product create/update: a cleared DECIMAL-type attribute (`value_decimal` null, `""` or blanks) means "no value" — the row

@@ -40,7 +40,8 @@ urlpatterns = [
 
 The module reads `MEDIA_URL`, `STATIC_URL` and `TMP_DIR` (a directory for file and picture processing) from the
 project settings at import time. Optional settings (`T9N_DEFAULT_LANG`, `DEFAULT_CURRENCY`, `THUMBS_CONFIG`,
-`PIM_GAPS_QUEUE` and others) and their defaults are in
+`PIM_GAPS_QUEUE`, the upload allowlists `PIM_ALLOWED_PICTURE_MIME_TYPES` and `PIM_ALLOWED_FILE_EXTENSIONS` and others)
+and their defaults are in
 https://github.com/entirius/entirius-django-pim/blob/develop/src/django_pim/settings.py
 
 ## Quick start
