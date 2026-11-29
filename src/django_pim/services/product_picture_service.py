@@ -16,8 +16,10 @@ from django.core.files import File
 from django.db import transaction
 from django.db.models import QuerySet
 
+from .. import settings
 from ..exceptions import InvalidRequestError
 from ..models import Channel, Picture, PictureRoleEnum, Product, ProductPicture
+from ..utils.hashed_image_field_file import sniff_mime_type
 from ..utils.temp_suffix import safe_temp_suffix
 from .lookup_provider import touch_real_product as _touch_real_product
 
@@ -60,12 +62,24 @@ def _resolve_language(language_iso2: str | None):
         raise InvalidRequestError(f"Language '{language_iso2}' not found") from None
 
 
+def _require_allowed_picture_type(file_path: str) -> None:
+    """Refuse a picture whose sniffed content type is not in ``PIM_ALLOWED_PICTURE_MIME_TYPES``."""
+    mime_type = sniff_mime_type(file_path)
+    allowed = settings.PIM_ALLOWED_PICTURE_MIME_TYPES
+    if mime_type not in allowed:
+        raise InvalidRequestError(
+            f"Picture type '{mime_type}' is not allowed. Allowed types: {', '.join(sorted(allowed))}"
+        )
+
+
 @transaction.atomic
 def upload_picture(image_file) -> Picture:
     """
     Upload a picture with SHA1 deduplication.
 
     If a Picture with the same SHA1 already exists, returns the existing one.
+    The sniffed content type must be in ``PIM_ALLOWED_PICTURE_MIME_TYPES`` (checked before the
+    deduplication and before anything is stored), else ``InvalidRequestError``.
 
     Uses picture.image.save() explicitly because HashedImageFieldFile needs
     a real file handle (python-magic's from_file requires a filesystem path).
@@ -82,10 +96,6 @@ def upload_picture(image_file) -> Picture:
         sha1.update(chunk)
     sha1_hex = sha1.hexdigest()
 
-    existing = Picture.objects.filter(sha1=sha1_hex).first()
-    if existing:
-        return existing
-
     image_file.seek(0)
 
     # Write to a temp file so HashedImageFieldFile can use magic.from_file()
@@ -95,6 +105,10 @@ def upload_picture(image_file) -> Picture:
         tmp_path = tmp.name
 
     try:
+        _require_allowed_picture_type(tmp_path)
+        existing = Picture.objects.filter(sha1=sha1_hex).first()
+        if existing:
+            return existing
         picture = Picture(original_file_name=image_file.name)
         with open(tmp_path, "rb") as f:
             picture.image.save(sha1_hex, File(f))

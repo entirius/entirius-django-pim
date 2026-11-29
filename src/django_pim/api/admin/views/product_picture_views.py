@@ -91,6 +91,8 @@ class PictureUploadView(APIView):
         try:
             picture = upload_picture(image_file)
             return Response(_build_picture_response(picture).model_dump(), status=status.HTTP_201_CREATED)
+        except InvalidRequestError as e:
+            raise_client_error(e)
         except Exception as e:
             return internal_error(e)
 

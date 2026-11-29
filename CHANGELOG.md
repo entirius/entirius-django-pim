@@ -1,5 +1,43 @@
 # Changelog
 
+## 3.11.0 — 2026-11-29
+
+### Changed
+
+- Picture uploads (`pictures/upload/`, upload + link on `products/<sku>/pictures/`, and the enrichment adapter's
+  picture apply) accept only the listed picture types, decided on the file content, not on its name or
+  Content-Type: `PIM_ALLOWED_PICTURE_MIME_TYPES`, default `image/jpeg`, `image/png`, `image/webp`, `image/gif`,
+  `image/avif`. Any other type is a 400 naming the allowed types, and nothing is stored. A shop that uploads other
+  types, e.g. SVG, adds them to the setting.
+- Product file uploads (`files/upload/`, upload + link on `products/<sku>/files/`, the enrichment adapter's video
+  apply) accept only the listed extensions, checked against the extension the file is stored with (derived from its
+  content, not its name): `PIM_ALLOWED_FILE_EXTENSIONS`, default `pdf, txt, csv, jpg, jpeg, png, gif, webp, doc,
+  docx, xls, xlsx, odt, ods, zip, mp4`. Any other type (e.g. HTML or SVG) is a 400 naming the allowed types, and
+  nothing is stored. A shop that uploads other types adds them to the setting.
+- Both checks run before the SHA1 deduplication: re-uploading the content of a file stored earlier under a type no
+  longer listed is refused too. Files and pictures already stored are not touched.
+
+### Fixed
+
+- Product create/update: a cleared DECIMAL-type attribute (`value_decimal` null, `""` or blanks) means "no value" — the row
+  is not created and an update removes the stored one; a value that is not a finite number (also a product's
+  weight/width/height/deep) is a 400 instead of a 500.
+- Product `url_key` never duplicates inside a channel (the storefront matches it exactly). Create sets
+  `slug(name)-slug(sku)` per language that has a name (`-2`, `-3`… on collision, within the length limit); a given
+  key is never overwritten, and a given key another product of the channel already has is a 400 naming the language
+  and the SKU (an unchanged key is not re-checked). Keys that arrive by copy or inheritance (add-to-channel,
+  copy-attributes, propagation, switching a language back to inherited) are suffixed when taken and stay overridden.
+  Writes take a per-channel advisory lock. A name change does not regenerate a key.
+- Add to channel: the new product gets the source's `url_key` on every path (also without `copy_content`); with
+  `copy_content` the system features of the source (`url_key`, `meta_title`, …) are copied too, not only the ones the
+  new product already carried.
+
+### Added
+
+- Management command `pim_fill_url_keys` fills the missing product `url_key`s (dry-run by default and exactly what
+  `--apply` writes, `--channel` narrows) and lists the duplicate keys already stored, without changing them.
+
+
 ## 3.10.0 — 2026-11-21
 
 ### Added

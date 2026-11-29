@@ -17,6 +17,21 @@ from django.db.models.fields.files import FieldFile, FileField
 
 logger = logging.getLogger(__name__)
 
+_MIME_TO_EXTENSION = {
+    "application/pdf": ".pdf",
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "application/msword": ".doc",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "video/mp4": ".mp4",
+}
+
+
+def stored_extension(file_path: str) -> str | None:
+    """Extension (with the dot) a file is stored with: from its sniffed MIME type (libmagic), never its name."""
+    mime = magic.from_file(file_path, mime=True)
+    return _MIME_TO_EXTENSION.get(mime) or mimetypes.guess_extension(mime)
+
 
 class HashedFileFieldFile(FieldFile):
     def _compute_hash(self, content):
@@ -27,19 +42,7 @@ class HashedFileFieldFile(FieldFile):
         return hash_func.hexdigest()
 
     def _guess_extension(self, file_path):
-        mime = magic.from_file(file_path, mime=True)
-        mime_to_ext = {
-            "application/pdf": ".pdf",
-            "image/jpeg": ".jpg",
-            "image/png": ".png",
-            "application/msword": ".doc",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
-            "video/mp4": ".mp4",
-        }
-        if mime in mime_to_ext:
-            return mime_to_ext[mime]
-        ext = mimetypes.guess_extension(mime)
-        return ext
+        return stored_extension(file_path)
 
     def _get_content_name(self, content):
         file_path = str(content)

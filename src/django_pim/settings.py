@@ -146,3 +146,19 @@ PIM_GAPS_DEBOUNCE_SECONDS = getattr(settings, "PIM_GAPS_DEBOUNCE_SECONDS", 5)
 PIM_GAPS_BATCH_SIZE = getattr(settings, "PIM_GAPS_BATCH_SIZE", 10000)
 PIM_GAPS_QUEUE = getattr(settings, "PIM_GAPS_QUEUE", "celery")
 PIM_GAPS_PENDING_TTL = getattr(settings, "PIM_GAPS_PENDING_TTL", 300)
+
+# Admin uploads. A picture is stored only when its sniffed MIME type is listed; a product file only when the
+# extension it is stored with (derived from the sniffed type, never from the uploaded name) is listed.
+_DEFAULT_PICTURE_MIME_TYPES = ("image/jpeg", "image/png", "image/webp", "image/gif", "image/avif")
+PIM_ALLOWED_PICTURE_MIME_TYPES = frozenset(
+    mime_type.strip().lower()
+    for mime_type in getattr(settings, "PIM_ALLOWED_PICTURE_MIME_TYPES", _DEFAULT_PICTURE_MIME_TYPES)
+)
+_DEFAULT_FILE_EXTENSIONS = (
+    "pdf", "txt", "csv", "jpg", "jpeg", "png", "gif", "webp",
+    "doc", "docx", "xls", "xlsx", "odt", "ods", "zip", "mp4",
+)  # fmt: skip
+PIM_ALLOWED_FILE_EXTENSIONS = frozenset(
+    ext.strip().lower().lstrip(".")
+    for ext in getattr(settings, "PIM_ALLOWED_FILE_EXTENSIONS", _DEFAULT_FILE_EXTENSIONS)
+)
