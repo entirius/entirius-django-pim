@@ -25,7 +25,7 @@ CopyTranslationsRequest = CopyAttributesRequest
 class AddToChannelRequest(BaseModel):
     """Request to add a product to another channel."""
 
-    target_channel_idx: str = Field(description="Target channel idx", examples=["default-europe"], min_length=1)
+    target_channel_idx: str = Field(description="Target channel idx", examples=["example-store"], min_length=1)
     copy_content: bool = Field(default=False, description="Whether to copy attribute values from source product")
     inherit_attributes: bool = Field(default=False, description="Inherit technical attributes from default channel")
     inherit_descriptions: bool = Field(

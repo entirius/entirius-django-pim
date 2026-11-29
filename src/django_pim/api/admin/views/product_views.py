@@ -211,10 +211,10 @@ class ProductViewSet(viewsets.ViewSet):
             OpenApiExample(
                 name="Product list",
                 summary="Paginated product list",
-                description="A typical page of products in the default-europe channel.",
+                description="A typical page of products in the example-store channel.",
                 value={
                     "count": 142,
-                    "next": "https://api.example.com/api/pim/v2/admin/default-europe/products/?page=2",
+                    "next": "https://api.example.com/api/pim/v2/admin/example-store/products/?page=2",
                     "previous": None,
                     "results": [
                         {
@@ -377,8 +377,8 @@ class ProductViewSet(viewsets.ViewSet):
                     "inherit_attributes": False,
                     "inherit_descriptions": False,
                     "inherit_images": False,
-                    "default_channel_idx": "default-europe",
-                    "present_in_channels": ["default-europe", "pl-store"],
+                    "default_channel_idx": "example-store",
+                    "present_in_channels": ["example-store", "pl-store"],
                     "inheriting_channels_count": 0,
                     "categories": [
                         {
