@@ -223,7 +223,7 @@ class ProductDetailResponse(BaseModel):
     present_in_channels: list[str] = Field(
         default_factory=list,
         description="Channel idxs where this SKU exists (via RealProduct)",
-        examples=[["default-europe", "poland-local"]],
+        examples=[["example-store", "poland-local"]],
     )
     inheriting_channels_count: int = Field(
         default=0, description="Number of non-default channels inheriting from this product", examples=[0, 3]
