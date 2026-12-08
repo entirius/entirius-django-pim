@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Admin product list (`GET <channel_idx>/products/`): `sku__in`, comma-separated exact SKUs (at most 100), so a
+  screen that knows its SKUs (e.g. a stock list) gets their names and thumbnails in one request
+  (`?sku__in=A,B,C&page_size=50`). Empty items are dropped, unknown SKUs ignored, the other filters, the ordering
+  and the pagination apply as before; more than 100 SKUs is a 400 naming `sku__in`.
+
 ## 3.11.1 — 2026-11-29
 
 ### Changed

@@ -78,6 +78,7 @@ def list_products(
     has_media: bool | None = None,
     attribute_filters: dict[str, str] | None = None,
     gap_severity: str | None = None,
+    skus: list[str] | None = None,
 ) -> QuerySet[Product]:
     """
     List products for a given shop with optional filtering.
@@ -93,6 +94,8 @@ def list_products(
         category_idx: Filter by category idx
         has_media: Filter by presence of MAIN picture
         attribute_filters: Dict of feature_idx -> attribute_idx for filtering by attribute values
+        gap_severity: Filter by worst quality-gap severity
+        skus: Exact SKUs to keep; unknown ones match nothing
 
     Raises:
         Channel.DoesNotExist: If channel_idx does not exist
@@ -119,6 +122,9 @@ def list_products(
             | Q(real_product__sku__icontains=search)
             | Q(real_product__ean__icontains=search)
         ).distinct()
+
+    if skus is not None:
+        queryset = queryset.filter(real_product__sku__in=skus)
 
     if is_enabled is not None:
         queryset = queryset.filter(is_enabled=is_enabled)

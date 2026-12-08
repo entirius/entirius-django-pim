@@ -50,9 +50,18 @@ from ....services import (
     toggle_media_override,
     update_product,
 )
-from ..errors import Conflict, int_query_param, internal_error, raise_client_error, validation_error_response
+from ..errors import (
+    Conflict,
+    csv_query_param,
+    int_query_param,
+    internal_error,
+    raise_client_error,
+    validation_error_response,
+)
 from ..pagination import AdminPageNumberPagination
 from ..permissions import IsAdminUser
+
+MAX_SKU_FILTER = 100
 
 
 def _build_product_detail_response(product: Product, language: str | None = None) -> ProductDetailResponse:
@@ -148,6 +157,16 @@ class ProductViewSet(viewsets.ViewSet):
                 required=False,
                 type=str,
                 description="Search products by name, SKU, or EAN",
+            ),
+            OpenApiParameter(
+                name="sku__in",
+                location=OpenApiParameter.QUERY,
+                required=False,
+                type=str,
+                description=(
+                    f"Comma-separated exact SKUs (at most {MAX_SKU_FILTER}); unknown SKUs are ignored. "
+                    "Example: ?sku__in=CHAIR-001,DESK-002&page_size=50"
+                ),
             ),
             OpenApiParameter(
                 name="is_enabled",
@@ -252,6 +271,7 @@ class ProductViewSet(viewsets.ViewSet):
         """List products for a shop with filtering and pagination."""
         try:
             search = request.query_params.get("search", None)
+            skus = csv_query_param(request.query_params.get("sku__in"), "sku__in", MAX_SKU_FILTER)
             is_enabled_param = request.query_params.get("is_enabled", None)
             ordering = request.query_params.get("ordering", None)
 
@@ -282,6 +302,7 @@ class ProductViewSet(viewsets.ViewSet):
             products_qs = list_products(
                 channel_idx=channel_idx,
                 search=search,
+                skus=skus,
                 is_enabled=is_enabled,
                 ordering=ordering,
                 visibility=visibility,
