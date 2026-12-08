@@ -164,7 +164,7 @@ class ProductViewSet(viewsets.ViewSet):
                 required=False,
                 type=str,
                 description=(
-                    f"Comma-separated exact SKUs (at most {MAX_SKU_FILTER}); unknown SKUs are ignored. "
+                    f"Comma-separated exact, case-sensitive SKUs (at most {MAX_SKU_FILTER}); unknown SKUs are ignored. "
                     "Example: ?sku__in=CHAIR-001,DESK-002&page_size=50"
                 ),
             ),

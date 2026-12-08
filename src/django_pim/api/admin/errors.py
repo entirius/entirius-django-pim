@@ -56,9 +56,9 @@ def int_query_param(raw: str | None, param: str, minimum: int | None = None) -> 
 
 
 def csv_query_param(raw: str | None, param: str, max_items: int) -> list[str] | None:
-    """An optional comma-separated query parameter: ``None`` when absent or blank, empty items dropped,
-    a 400 naming ``param`` when it lists more than ``max_items``."""
-    items = [item.strip() for item in (raw or "").split(",") if item.strip()]
+    """An optional comma-separated query parameter: ``None`` when absent or blank, empty items and repeats
+    dropped, a 400 naming ``param`` when it lists more than ``max_items`` distinct values."""
+    items = list(dict.fromkeys(item.strip() for item in (raw or "").split(",") if item.strip()))
     if len(items) > max_items:
         raise query_param_error(param, f"Invalid {param} parameter: at most {max_items} values")
     return items or None

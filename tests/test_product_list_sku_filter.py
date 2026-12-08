@@ -45,6 +45,18 @@ class TestSkuInFilter:
     def test_match_is_exact(self, authenticated_client, channel):
         assert _skus(authenticated_client, "sku__in=JAR") == []
 
+    def test_match_is_case_sensitive(self, authenticated_client, channel):
+        assert _skus(authenticated_client, "sku__in=jar-a") == []
+
+    def test_padded_items_are_stripped(self, authenticated_client, channel):
+        assert _skus(authenticated_client, "sku__in=%20JAR-A%20,JAR-B") == ["JAR-A", "JAR-B"]
+
+    def test_combines_with_search(self, authenticated_client, channel):
+        assert _skus(authenticated_client, "sku__in=JAR-A,JAR-B,JAR-S&search=JAR-") == ["JAR-A", "JAR-B", "JAR-S"]
+
+    def test_keeps_the_ordering(self, authenticated_client, channel):
+        assert _skus(authenticated_client, "sku__in=JAR-A,JAR-B,JAR-C&ordering=-sku") == ["JAR-C", "JAR-B", "JAR-A"]
+
     def test_blank_value_does_not_filter(self, authenticated_client, channel):
         assert len(_skus(authenticated_client, "sku__in=,")) == 4
 
@@ -72,6 +84,9 @@ class TestSkuInFilter:
         query = ",".join(["JAR-A"] + [f"NOPE-{n}" for n in range(99)])
 
         assert _skus(authenticated_client, f"sku__in={query}") == ["JAR-A"]
+
+    def test_repeats_do_not_count_toward_the_limit(self, authenticated_client, channel):
+        assert _skus(authenticated_client, "sku__in=" + ",".join(["JAR-A"] * 150)) == ["JAR-A"]
 
     def test_more_than_hundred_skus_is_a_400_naming_the_parameter(self, authenticated_client, channel):
         query = ",".join(f"NOPE-{n}" for n in range(101))
