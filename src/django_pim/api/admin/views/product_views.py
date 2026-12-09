@@ -516,7 +516,7 @@ class ProductViewSet(viewsets.ViewSet):
             ),
         ],
         request=UpdateProductRequest,
-        responses={200: ProductDetailResponse},
+        responses={200: ProductDetailResponse, 400: ErrorResponse},
     )
     def partial_update(self, request: Request, channel_idx: str, sku: str) -> Response:
         """Partially update a product by SKU."""
@@ -534,6 +534,8 @@ class ProductViewSet(viewsets.ViewSet):
                 _build_product_detail_response(product, language=get_channel_language(channel_idx)).model_dump(),
                 status=status.HTTP_200_OK,
             )
+        except UnresolvedAttributesError as exc:
+            return _unresolved_response(exc)
         except Product.DoesNotExist:
             raise drf_exceptions.NotFound(f"Product '{sku}' not found in channel '{channel_idx}'") from None
         except Channel.DoesNotExist:

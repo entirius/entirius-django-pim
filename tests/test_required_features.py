@@ -8,7 +8,7 @@ import itertools
 
 import pytest
 
-from django_pim.models import FeatureInFeatureSet, FeatureScopeEnum, FeatureTypeEnum
+from django_pim.models import Feature, FeatureInFeatureSet, FeatureScopeEnum, FeatureTypeEnum
 from django_pim.services import feature_set_service as svc
 
 from .factories import FeatureFactory, FeatureInFeatureSetFactory, FeatureSetFactory
@@ -159,7 +159,7 @@ class TestRequiredSet:
         FeatureInFeatureSetFactory(feature_set=fs, feature=_feature("from_set"), is_required=True)
         FeatureInFeatureSetFactory(feature_set=fs, feature=_feature("optional"))
         _feature("name", required=True, scope=FeatureScopeEnum.SYSTEM)
-        _feature("subname", required=False, scope=FeatureScopeEnum.SYSTEM)
+        assert not Feature.objects.get(idx="subname").is_required  # seeded by 0064 as a non-required SYSTEM feature
 
         result = {feature.idx: source for feature, source in svc.get_required_features("battery")}
 

@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Product update (`PATCH products/<sku>/`, `update_product`) refuses attributes that name an unknown feature or an
+  unknown / foreign option with the same 400 as strict create (`UNRESOLVED_ATTRIBUTE` per `attributes.<idx>`), and
+  nothing is written. Before, they were dropped and the request returned 200. A client that sent unknown features and
+  relied on the 200 now gets a 400. Unknown `category_idxs` on update are still dropped.
+- Upgrade note: `pim-features-system` no longer pins pk 1-6. A shop fixture that dumps features with the old layout
+  (`name` … `rich_content` under pk 1-6) and is loaded after `pim-features-system` fails with an IntegrityError on
+  `idx` when pk 1-6 already hold other features, e.g. on a fresh database. Drop the `pk` from those rows. Loading
+  such a fixture alone does not fail, but overwrites pk 1-6 and removes the features migrations created there.
+
+### Fixed
+
+- Migration `0064_missing_system_features` creates the SEO system features `meta_title` (TEXT_T9N),
+  `meta_description` (TEXT_T9N), `canonical_url` (VARCHAR255_T9N) and `og_image` (VARCHAR255), and the features
+  `subname` and `subname2` (TEXT_T9N) when missing: scope SYSTEM, not visible, `is_seo` on the SEO ones. A feature
+  that already exists under one of these idx is left as it is: its type and its flags, `is_seo` included, stay.
+- `Feature` has a natural key (`idx`), and the fixture `pim-features-system` carries no `pk`: loading it creates or
+  updates `name` … `rich_content` by idx and no longer overwrites the rows with pk 1-6 (on a fresh install pk 1-2 are
+  `canonical_url` and `og_image`, created by migration 0001).
+
 ## 3.11.1 — 2026-11-29
 
 ### Changed

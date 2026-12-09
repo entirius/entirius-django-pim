@@ -2050,9 +2050,7 @@ class TestDescribeFields:
 
     def test_seo_text_is_capped_plain_text(self):
         channel = _en_channel()
-        FeatureFactory(
-            idx="meta_description", feature_type=FeatureTypeEnum.TEXT_T9N, scope=models.FeatureScopeEnum.SYSTEM
-        )
+        assert models.Feature.objects.get(idx="meta_description").feature_type == FeatureTypeEnum.TEXT_T9N
         FeatureFactory(idx="enr_seo_note", feature_type=FeatureTypeEnum.TEXT_T9N, is_seo=True)
 
         fields = {f["key"]: f for f in enrichment_adapter.describe_fields(channel=channel.idx)}

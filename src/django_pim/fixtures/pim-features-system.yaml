@@ -1,5 +1,4 @@
 - model: django_pim.feature
-  pk: 1
   fields:
     scope: 1
     idx: name
@@ -17,7 +16,6 @@
     display_order: 1
     features_sets: [ ]
 - model: django_pim.feature
-  pk: 2
   fields:
     scope: 1
     idx: short_description
@@ -35,7 +33,6 @@
     display_order: 2
     features_sets: [ ]
 - model: django_pim.feature
-  pk: 3
   fields:
     scope: 1
     idx: description
@@ -53,7 +50,6 @@
     display_order: 3
     features_sets: [ ]
 - model: django_pim.feature
-  pk: 4
   fields:
     scope: 1
     idx: url_key
@@ -71,7 +67,6 @@
     display_order: 4
     features_sets: [ ]
 - model: django_pim.feature
-  pk: 5
   fields:
     scope: 1
     idx: size_table
@@ -89,7 +84,6 @@
     display_order: 5
     features_sets: [ ]
 - model: django_pim.feature
-  pk: 6
   fields:
     scope: 1
     idx: rich_content

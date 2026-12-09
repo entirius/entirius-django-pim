@@ -316,6 +316,14 @@ All fields are optional. Omitted fields are unchanged.
 
 **Response `200 ProductDetailResponse`** -- see Retrieve Product.
 
+**Validation errors (400, v2 envelope):**
+
+| Case | `details[].field` | `details[].issue` | When |
+|------|-------------------|-------------------|------|
+| Unknown feature or option | `attributes.<feature_idx>` | `UNRESOLVED_ATTRIBUTE` | always (not gated by `PIM_STRICT_CREATE`) |
+
+Nothing is written on this 400. Unknown `category_idxs` are still dropped on update.
+
 **Status codes:** `200`, `400`, `401`, `403`, `404` (channel or product not found)
 
 ---

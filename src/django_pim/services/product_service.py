@@ -231,7 +231,7 @@ def get_product_detail(channel_idx: str, sku: str) -> Product:
     )
 
 
-def _set_product_attributes(product: Product, attributes: list[dict]) -> None:
+def _set_product_attributes(product: Product, plan: AttributePlan) -> None:
     """Set product attribute values, replacing existing values per feature.
 
     If the incoming data carries a non-null value, the existing record is
@@ -242,7 +242,6 @@ def _set_product_attributes(product: Product, attributes: list[dict]) -> None:
     attribute count; see ``attribute_plan``. bulk_create skips post_save signals — callers must
     trigger Matrix sync explicitly when needed (see update_product).
     """
-    plan = plan_product_attributes(attributes)
     guard_changed_url_keys(plan, product)
     write_planned_attributes(product, plan)
 
@@ -456,6 +455,7 @@ def update_product(channel_idx: str, sku: str, **fields) -> Product:
     Raises:
         Channel.DoesNotExist: If channel_idx does not exist
         Product.DoesNotExist: If product with SKU not found in shop
+        UnresolvedAttributesError: The attributes name unknown features or options; nothing is written
     """
     channel = Channel.objects.get(idx=channel_idx)
     product = (
@@ -464,15 +464,19 @@ def update_product(channel_idx: str, sku: str, **fields) -> Product:
         .get()
     )
 
+    attributes_changed = "attributes" in fields and fields["attributes"] is not None
+    if attributes_changed:
+        plan = plan_product_attributes(fields["attributes"])
+        _refuse_unresolved(plan, channel, [])
+
     rp_changed = _update_real_product_fields(product.real_product, fields)
     product_changed = _update_product_fields(product, fields)
     inheritance_changed = _apply_inheritance_flags(product, fields)
 
-    attributes_changed = "attributes" in fields and fields["attributes"] is not None
     categories_changed = "category_idxs" in fields and fields["category_idxs"] is not None
 
     if attributes_changed:
-        _set_product_attributes(product, fields["attributes"])
+        _set_product_attributes(product, plan)
     if categories_changed:
         _set_product_categories(product, channel, fields["category_idxs"])
 

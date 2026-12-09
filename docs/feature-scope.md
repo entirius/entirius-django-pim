@@ -36,7 +36,7 @@ rejected for SYSTEM features (400 in the API). See [Required Features](./require
 | Change `feature_type` | No | Would break all existing ProductAttribute values |
 | Change `is_required` | No | Structural flag |
 | Delete | No | Would corrupt product data |
-| Create with scope=1 | No | System features are managed by the import pipeline |
+| Create with scope=1 | No | System features are created by migrations, the system fixture and the import pipeline |
 
 Product attribute **values** on SYSTEM features (e.g., a product's name or description) remain fully editable. The protection is on the Feature definition, not on per-product values.
 
