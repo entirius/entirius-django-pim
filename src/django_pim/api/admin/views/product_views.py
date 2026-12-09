@@ -82,7 +82,7 @@ def _unresolved_response(exc: UnresolvedAttributesError) -> Response:
             field=f"attributes.{feature_idx}",
             location="body",
             issue="UNRESOLVED_ATTRIBUTE",
-            description=f"Feature or option for '{feature_idx}' does not exist and would be dropped.",
+            description=f"Feature or option for '{feature_idx}' does not exist.",
         )
         for feature_idx in exc.unresolved_attributes
     ]
@@ -91,7 +91,7 @@ def _unresolved_response(exc: UnresolvedAttributesError) -> Response:
             field=f"category_idxs.{category_idx}",
             location="body",
             issue="UNRESOLVED_CATEGORY",
-            description=f"Category '{category_idx}' does not exist in this channel and would be dropped.",
+            description=f"Category '{category_idx}' does not exist in this channel.",
         )
         for category_idx in exc.unknown_category_idxs
     ]
@@ -502,7 +502,12 @@ class ProductViewSet(viewsets.ViewSet):
 
     @extend_schema(
         summary="Update product",
-        description="Partially update a product. RealProduct fields (weight, EAN, etc.) are shared across all channels using this SKU.",
+        description=(
+            "Partially update a product. RealProduct fields (weight, EAN, etc.) are shared across all channels "
+            "using this SKU. With `PIM_STRICT_UPDATE` on, attributes that name unknown features or unknown / "
+            "foreign options answer 400 (`UNRESOLVED_ATTRIBUTE`) and nothing is written; off (default), they are "
+            "dropped. Unknown `category_idxs` are dropped either way."
+        ),
         parameters=[
             OpenApiParameter(
                 name="channel_idx",

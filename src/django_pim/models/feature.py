@@ -118,7 +118,7 @@ class FilterType(IntEnumChoices):
 
 
 class FeatureManager(models.Manager):
-    def get_by_natural_key(self, idx):
+    def get_by_natural_key(self, idx: str) -> "Feature":
         return self.get(idx=idx)
 
     def get_or_none(self, **kwargs):
@@ -318,7 +318,7 @@ class Feature(models.Model):
         self.check_display_order()
         super().save(*args, **kwargs)
 
-    def natural_key(self):
+    def natural_key(self) -> tuple[str]:
         return (self.idx,)
 
     def __str__(self):

@@ -232,15 +232,15 @@ def get_product_detail(channel_idx: str, sku: str) -> Product:
 
 
 def _set_product_attributes(product: Product, plan: AttributePlan) -> None:
-    """Set product attribute values, replacing existing values per feature.
+    """Write a planned attribute set, replacing existing values per feature.
 
     If the incoming data carries a non-null value, the existing record is
     replaced. If all value fields are null, the attribute is left untouched
     (the CMS sends the full feature set, not just changed features).
 
-    Plan (2 reads: Feature, Attribute) then write (1 bulk delete, 1 bulk_create) regardless of
-    attribute count; see ``attribute_plan``. bulk_create skips post_save signals — callers must
-    trigger Matrix sync explicitly when needed (see update_product).
+    The caller plans (``plan_product_attributes``, 2 reads); this writes with 1 bulk delete and 1 bulk_create
+    regardless of attribute count. bulk_create skips post_save signals — callers must trigger Matrix sync
+    explicitly when needed (see update_product).
     """
     guard_changed_url_keys(plan, product)
     write_planned_attributes(product, plan)
@@ -260,6 +260,7 @@ def _set_product_categories(product: Product, channel: Channel, category_idxs: l
 
 ENFORCE_REQUIRED_SETTING = "PIM_ENFORCE_REQUIRED_ON_CREATE"
 STRICT_CREATE_SETTING = "PIM_STRICT_CREATE"
+STRICT_UPDATE_SETTING = "PIM_STRICT_UPDATE"
 
 
 def _flag(explicit: bool | None, setting_name: str) -> bool:
@@ -294,6 +295,11 @@ def _refuse_unresolved(plan: AttributePlan, channel: Channel, category_idxs: lis
     unknown_categories = [idx for idx in category_idxs if idx not in known]
     if plan.unresolved or unknown_categories:
         raise UnresolvedAttributesError(list(plan.unresolved), unknown_categories)
+
+
+def _refuse_unresolved_attributes(plan: AttributePlan) -> None:
+    if plan.unresolved:
+        raise UnresolvedAttributesError(list(plan.unresolved), [])
 
 
 @transaction.atomic
@@ -448,14 +454,18 @@ def _propagate_if_default(product: Product, fields: dict) -> None:
 
 
 @transaction.atomic
-def update_product(channel_idx: str, sku: str, **fields) -> Product:
+def update_product(channel_idx: str, sku: str, strict: bool | None = None, **fields) -> Product:
     """
     Update a product. RealProduct fields (weight, EAN, etc.) are shared across channels.
+
+    ``strict`` defaults to None = read ``PIM_STRICT_UPDATE`` (False unless set) at call time; an explicit bool
+    wins. Not strict: attributes naming unknown features or unknown / foreign options are dropped, as before.
+    Unknown ``category_idxs`` are dropped either way.
 
     Raises:
         Channel.DoesNotExist: If channel_idx does not exist
         Product.DoesNotExist: If product with SKU not found in shop
-        UnresolvedAttributesError: The attributes name unknown features or options; nothing is written
+        UnresolvedAttributesError: strict, and the attributes name unknown features or options; nothing is written
     """
     channel = Channel.objects.get(idx=channel_idx)
     product = (
@@ -465,9 +475,9 @@ def update_product(channel_idx: str, sku: str, **fields) -> Product:
     )
 
     attributes_changed = "attributes" in fields and fields["attributes"] is not None
-    if attributes_changed:
-        plan = plan_product_attributes(fields["attributes"])
-        _refuse_unresolved(plan, channel, [])
+    plan = plan_product_attributes(fields["attributes"]) if attributes_changed else None
+    if plan is not None and _flag(strict, STRICT_UPDATE_SETTING):
+        _refuse_unresolved_attributes(plan)
 
     rp_changed = _update_real_product_fields(product.real_product, fields)
     product_changed = _update_product_fields(product, fields)

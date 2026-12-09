@@ -159,7 +159,11 @@ class TestRequiredSet:
         FeatureInFeatureSetFactory(feature_set=fs, feature=_feature("from_set"), is_required=True)
         FeatureInFeatureSetFactory(feature_set=fs, feature=_feature("optional"))
         _feature("name", required=True, scope=FeatureScopeEnum.SYSTEM)
-        assert not Feature.objects.get(idx="subname").is_required  # seeded by 0064 as a non-required SYSTEM feature
+        # A non-required SYSTEM feature stays out; migration 0064 seeds subname, --nomigrations does not.
+        Feature.objects.update_or_create(
+            idx="subname",
+            defaults={"is_required": False, "scope": FeatureScopeEnum.SYSTEM, "feature_type": FeatureTypeEnum.TEXT_T9N},
+        )
 
         result = {feature.idx: source for feature, source in svc.get_required_features("battery")}
 

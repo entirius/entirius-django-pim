@@ -113,6 +113,7 @@ from django.utils.html import strip_tags
 from PIL import Image
 
 from .. import settings as pim_settings
+from ..exceptions import UnresolvedAttributesError
 from ..models import (
     Attribute,
     Channel,
@@ -629,9 +630,7 @@ def _write_scalar(channel_idx: str, *, subject_ref: str, feature: Feature, value
     if value[_scalar_key(feature)] in (None, ""):
         product_service.clear_product_attribute(channel_idx, subject_ref, feature.idx)
         return
-    product_service.update_product(
-        channel_idx, subject_ref, attributes=[{"feature_idx": feature.idx, **_scalar_field(feature, value)}]
-    )
+    _update_attribute(channel_idx, subject_ref, {"feature_idx": feature.idx, **_scalar_field(feature, value)})
     _mark_overridden_if_inheriting(product, feature, None)
 
 
@@ -707,9 +706,7 @@ def _write_text(channel_idx: str, *, subject_ref: str, feature: Feature, languag
     merged = dict(existing.value_txt_t9n or {}) if existing is not None else {}
     merged[language] = text
 
-    product_service.update_product(
-        channel_idx, subject_ref, attributes=[{"feature_idx": feature.idx, "value_txt_t9n": merged}]
-    )
+    _update_attribute(channel_idx, subject_ref, {"feature_idx": feature.idx, "value_txt_t9n": merged})
 
     _mark_overridden_if_inheriting(product, feature, language)
 
@@ -757,8 +754,16 @@ def _write_select(channel_idx: str, *, subject_ref: str, feature: Feature, value
         payload = {"feature_idx": feature.idx, "attribute_idxs": idxs}
     else:
         payload = {"feature_idx": feature.idx, "attribute_idx": idxs[0] if idxs else None}
-    product_service.update_product(channel_idx, subject_ref, attributes=[payload])
+    _update_attribute(channel_idx, subject_ref, payload)
     _mark_overridden_if_inheriting(product, feature, None)
+
+
+def _update_attribute(channel_idx: str, subject_ref: str, payload: dict) -> None:
+    """Strict whatever ``PIM_STRICT_UPDATE`` says: an option removed since validation fails loud, as ValueError."""
+    try:
+        product_service.update_product(channel_idx, subject_ref, strict=True, attributes=[payload])
+    except UnresolvedAttributesError as exc:
+        raise ValueError(f"unknown feature or option for {exc.unresolved_attributes}") from exc
 
 
 def _require_applicable(product, feature: Feature, subject_ref: str) -> None:

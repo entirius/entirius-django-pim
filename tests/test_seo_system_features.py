@@ -5,6 +5,7 @@
 """SEO system features: seeded by migration 0064, kept by the system fixture, required by product update."""
 
 import importlib
+from pathlib import Path
 
 import pytest
 from django.apps import apps
@@ -12,9 +13,9 @@ from django.core.management import call_command
 
 from django_pim.exceptions import UnresolvedAttributesError
 from django_pim.models import Feature, FeatureScopeEnum, FeatureTypeEnum, ProductAttribute
-from django_pim.services import product_service
+from django_pim.services import enrichment_adapter, product_service
 
-from .factories import ChannelFactory, FeatureSetFactory
+from .factories import AttributeFactory, ChannelFactory, FeatureFactory, FeatureInFeatureSetFactory, FeatureSetFactory
 
 T = FeatureTypeEnum
 SEO_TYPES = {
@@ -36,6 +37,7 @@ FIXTURE_TYPES = {
     "rich_content": T.JSON,
 }
 BASE = "/api/pim/admin"
+GOLDEN_FIXTURE = Path(__file__).parent / "fixtures" / "gaps_golden.yaml"
 
 migration_0064 = importlib.import_module("django_pim.migrations.0064_missing_system_features")
 
@@ -105,6 +107,30 @@ class TestSystemFixture:
             feature = Feature.objects.get(idx=idx)
             assert (feature.feature_type, feature.scope) == (feature_type, FeatureScopeEnum.SYSTEM), idx
 
+    def test_loaddata_keeps_feature_set_membership(self):
+        call_command("loaddata", "pim-features-system", verbosity=0)
+        membership = FeatureInFeatureSetFactory(
+            feature_set=FeatureSetFactory(idx="battery"), feature=Feature.objects.get(idx="name"), position=42
+        )
+
+        call_command("loaddata", "pim-features-system", verbosity=0)
+
+        membership.refresh_from_db()  # DoesNotExist if loaddata cleared the M2M
+        assert membership.position == 42
+
+    def test_golden_fixture_leaves_seeded_features_alone(self):
+        seeded = dict(Feature.objects.values_list("pk", "idx"))
+
+        call_command("loaddata", "--format=yaml", GOLDEN_FIXTURE, verbosity=0)
+
+        _assert_seo_features()
+        assert {pk: idx for pk, idx in Feature.objects.values_list("pk", "idx") if pk in seeded} == seeded
+        golden_desc = ProductAttribute.objects.filter(feature__idx="golden-desc")
+        assert golden_desc.exists()
+        assert not ProductAttribute.objects.filter(
+            product__shop__idx__startswith="golden-", feature__idx__in=seeded.values()
+        ).exists()
+
     def test_reload_updates_by_idx(self):
         call_command("loaddata", "pim-features-system", verbosity=0)
         Feature.objects.filter(idx="name").update(name_t9n={"en": "Changed"})
@@ -123,26 +149,92 @@ def product(db):
     return product_service.create_product(channel_idx="shop", sku="SEO-1", feature_set_idx="battery")
 
 
+@pytest.fixture
+def strict_update(settings):
+    settings.PIM_STRICT_UPDATE = True
+
+
+@pytest.fixture
+def colour():
+    feature = FeatureFactory(idx="test-colour", feature_type=T.SELECT)
+    AttributeFactory(feature=feature, idx="red")
+    AttributeFactory(feature=FeatureFactory(idx="test-size", feature_type=T.SELECT), idx="large")
+    return feature
+
+
+def _update(**fields):
+    return product_service.update_product("shop", "SEO-1", **fields)
+
+
 @pytest.mark.django_db
-class TestUpdateRefusesUnknownFeatures:
-    def test_service_raises_and_writes_nothing(self, product):
+class TestStrictUpdate:
+    @pytest.mark.parametrize(
+        ("attribute", "unresolved"),
+        [
+            ({"feature_idx": "ghost", "value_txt": "x"}, "ghost"),
+            ({"feature_idx": "test-colour", "attribute_idx": "missing"}, "test-colour"),
+            ({"feature_idx": "test-colour", "attribute_idx": "large"}, "test-colour"),  # option of another feature
+        ],
+        ids=["unknown_feature", "unknown_option", "foreign_option"],
+    )
+    def test_refuses_and_writes_nothing(self, strict_update, product, colour, attribute, unresolved):
+        ean = product.real_product.ean
+
         with pytest.raises(UnresolvedAttributesError) as exc:
-            product_service.update_product(
-                "shop",
-                "SEO-1",
+            _update(
                 visibility=2,
-                attributes=[
-                    {"feature_idx": "ghost", "value_txt": "x"},
-                    {"feature_idx": "meta_title", "value_txt_t9n": {"en": "T"}},
-                ],
+                ean="5900000000001",
+                attributes=[attribute, {"feature_idx": "meta_title", "value_txt_t9n": {"en": "T"}}],
             )
 
-        assert exc.value.unresolved_attributes == ["ghost"]
+        assert exc.value.unresolved_attributes == [unresolved]
         product.refresh_from_db()
-        assert product.visibility != 2
+        product.real_product.refresh_from_db()
+        assert (product.visibility, product.real_product.ean) != (2, "5900000000001")
+        assert product.real_product.ean == ean
         assert not ProductAttribute.objects.filter(product=product).exists()
 
-    def test_api_returns_400_for_unknown_feature(self, authenticated_client, product):
+    def test_known_option_is_saved(self, strict_update, product, colour):
+        _update(attributes=[{"feature_idx": "test-colour", "attribute_idx": "red"}])
+
+        assert ProductAttribute.objects.get(product=product, feature=colour).attribute.idx == "red"
+
+    def test_explicit_false_wins_over_the_setting(self, strict_update, product):
+        _update(strict=False, attributes=[{"feature_idx": "ghost", "value_txt": "x"}])
+
+        assert not ProductAttribute.objects.filter(product=product).exists()
+
+
+@pytest.mark.django_db
+class TestDefaultUpdateDropsUnknown:
+    def test_unknown_feature_and_option_are_dropped(self, product, colour):
+        _update(
+            visibility=2,
+            attributes=[
+                {"feature_idx": "ghost", "value_txt": "x"},
+                {"feature_idx": "test-colour", "attribute_idx": "large"},
+                {"feature_idx": "meta_title", "value_txt_t9n": {"en": "T"}},
+            ],
+        )
+
+        product.refresh_from_db()
+        assert product.visibility == 2
+        stored = ProductAttribute.objects.filter(product=product).values_list("feature__idx", flat=True)
+        assert list(stored) == ["meta_title"]
+
+    def test_api_returns_200(self, authenticated_client, product):
+        response = authenticated_client.patch(
+            f"{BASE}/shop/products/SEO-1/",
+            {"attributes": [{"feature_idx": "ghost", "value_txt_t9n": {"en": "x"}}]},
+            format="json",
+        )
+
+        assert response.status_code == 200
+
+
+@pytest.mark.django_db
+class TestUpdateApi:
+    def test_returns_400_for_unknown_feature_when_strict(self, authenticated_client, strict_update, product):
         response = authenticated_client.patch(
             f"{BASE}/shop/products/SEO-1/",
             {"attributes": [{"feature_idx": "ghost", "value_txt_t9n": {"en": "x"}}]},
@@ -153,8 +245,9 @@ class TestUpdateRefusesUnknownFeatures:
         body = response.json()
         assert body["error"] == "VALIDATION_ERROR"
         assert [(d["field"], d["issue"]) for d in body["details"]] == [("attributes.ghost", "UNRESOLVED_ATTRIBUTE")]
+        assert "dropped" not in body["details"][0]["description"]
 
-    def test_api_returns_200_and_saves_seo_tab(self, authenticated_client, product):
+    def test_returns_200_and_saves_seo_tab(self, authenticated_client, strict_update, product):
         response = authenticated_client.patch(
             f"{BASE}/shop/products/SEO-1/",
             {
@@ -174,3 +267,12 @@ class TestUpdateRefusesUnknownFeatures:
         assert body["meta_description_t9n"] == {"en": "Desc"}
         assert body["canonical_url_t9n"] == {"en": "https://example.com/p"}
         assert body["og_image"] == "https://example.com/p.jpg"
+
+
+@pytest.mark.django_db
+class TestEnrichmentAdapterUpdate:
+    def test_unknown_feature_is_a_value_error_whatever_the_setting(self, product):
+        with pytest.raises(ValueError, match="ghost"):
+            enrichment_adapter._update_attribute("shop", "SEO-1", {"feature_idx": "ghost", "value_txt": "x"})
+
+        assert not ProductAttribute.objects.filter(product=product).exists()
