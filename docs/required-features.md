@@ -84,8 +84,8 @@ without creating anything and returns the sorted missing feature idxs.
 
 ### Create only
 
-Updates are not re-checked. `update_product` and the CSV importer's update path accept what they accepted
-before; a product can lose a required value later. Checking on update needs a decision about partially
+Required features are not re-checked on update. `update_product` and the CSV importer's update path accept what
+they accepted before; a product can lose a required value later. Checking on update needs a decision about partially
 filled catalogues that 3.3.0 does not make.
 
 ### Why not a GapDefinition scope
@@ -95,14 +95,21 @@ is feature-set membership by design. "Required" is a write-time contract of one 
 would mix a report with a refusal, and gap rules are tuned per channel while this is per set. The override
 lives on the membership because that is where the set-specific facts already live (position, group).
 
-## Strict create
+## Strict create and strict update
 
 `create_product(..., strict=None)`; `None` reads `PIM_STRICT_CREATE` (default `False`).
+`update_product(..., strict=None)`; `None` reads `PIM_STRICT_UPDATE` (default `False`).
 
 Default behaviour drops unresolvable input silently: an unknown feature idx, an option that does not exist or
 belongs to another feature, an unknown category idx. With strict on, `create_product` raises
 `UnresolvedAttributesError` (also not a `ValueError`) and writes nothing. It carries `unresolved_attributes`
 (feature idxs, sorted) and `unknown_category_idxs` (sorted). Strict runs before the required check.
+
+Strict update checks attributes only: an unknown feature, or an option that does not exist or belongs to another
+feature, raises `UnresolvedAttributesError` before anything is written, RealProduct fields included. Unknown
+`category_idxs` on update are dropped either way. The flag is off by default because the CMS sends the whole
+feature set on save: one feature or option deleted while a form is open would turn every save of that product into a
+400. The enrichment adapter always updates strictly and reports the refusal as `ValueError`.
 
 Values that are simply absent or sent under the wrong type are still ignored, not reported: the CMS sends a
 whole feature set and expects untouched fields to stay untouched.
@@ -113,8 +120,9 @@ whole feature set and expects untouched fields to stay untouched.
 |---|---|---|
 | `PIM_ENFORCE_REQUIRED_ON_CREATE` | `False` | Refuse creates that leave a required feature without a stored value |
 | `PIM_STRICT_CREATE` | `False` | Refuse creates that reference unknown features, options or categories |
+| `PIM_STRICT_UPDATE` | `False` | Refuse updates whose attributes reference unknown features or options |
 
-Both are read when `create_product` runs, so `override_settings` and runtime toggles work.
+All are read when `create_product` / `update_product` runs, so `override_settings` and runtime toggles work.
 
 ## Admin API
 

@@ -2,16 +2,23 @@
 
 ## Unreleased
 
+### Added
+
+- `PIM_STRICT_UPDATE` (default `False`) and `update_product(..., strict=None)`: with it on, a product update
+  (`PATCH products/<sku>/`) whose attributes name an unknown feature or an unknown / foreign option answers the same
+  400 as strict create (`UNRESOLVED_ATTRIBUTE` per `attributes.<idx>`) and writes nothing. Off, they are dropped and
+  the update answers 200, as before. Unknown `category_idxs` on update are dropped either way.
+
 ### Changed
 
-- Product update (`PATCH products/<sku>/`, `update_product`) refuses attributes that name an unknown feature or an
-  unknown / foreign option with the same 400 as strict create (`UNRESOLVED_ATTRIBUTE` per `attributes.<idx>`), and
-  nothing is written. Before, they were dropped and the request returned 200. A client that sent unknown features and
-  relied on the 200 now gets a 400. Unknown `category_idxs` on update are still dropped.
-- Upgrade note: `pim-features-system` no longer pins pk 1-6. A shop fixture that dumps features with the old layout
-  (`name` … `rich_content` under pk 1-6) and is loaded after `pim-features-system` fails with an IntegrityError on
-  `idx` when pk 1-6 already hold other features, e.g. on a fresh database. Drop the `pk` from those rows. Loading
-  such a fixture alone does not fail, but overwrites pk 1-6 and removes the features migrations created there.
+- The enrichment adapter updates attributes strictly whatever `PIM_STRICT_UPDATE` says and reports an unknown
+  feature or option as `ValueError`, as its contract promises.
+- The `UNRESOLVED_ATTRIBUTE` / `UNRESOLVED_CATEGORY` descriptions no longer say the value "would be dropped": the
+  request is refused.
+- `Feature` has a natural key (`idx`), and the fixture `pim-features-system` carries neither `pk` nor
+  `features_sets`: loading it creates or updates `name` … `rich_content` by idx, no longer overwrites the rows with
+  pk 1-6 (on a fresh install pk 1-2 are `canonical_url` and `og_image`, created by migration 0001) and no longer
+  clears the feature-set memberships of those features.
 
 ### Fixed
 
@@ -19,9 +26,16 @@
   `meta_description` (TEXT_T9N), `canonical_url` (VARCHAR255_T9N) and `og_image` (VARCHAR255), and the features
   `subname` and `subname2` (TEXT_T9N) when missing: scope SYSTEM, not visible, `is_seo` on the SEO ones. A feature
   that already exists under one of these idx is left as it is: its type and its flags, `is_seo` included, stay.
-- `Feature` has a natural key (`idx`), and the fixture `pim-features-system` carries no `pk`: loading it creates or
-  updates `name` … `rich_content` by idx and no longer overwrites the rows with pk 1-6 (on a fresh install pk 1-2 are
-  `canonical_url` and `og_image`, created by migration 0001).
+
+### Upgrade
+
+- Fixtures that pin feature pks clash with the features migrations seed on the low pks. A shop fixture that dumps
+  features with the old system layout (`name` … `rich_content` under pk 1-6) and is loaded after
+  `pim-features-system` fails with an IntegrityError on `idx` when pk 1-6 already hold other features, e.g. on a fresh
+  database; loaded alone it overwrites pk 1-6 and removes the features migrations created there. Drop the `pk` from
+  feature rows and reference features by idx wherever a fixture points at one by pk: `ProductAttribute.feature`,
+  `FeatureInFeatureSet.feature`, `Attribute.feature` (`feature: [meta_title]` instead of `feature: 3`). Dump with
+  `dumpdata --natural-foreign --natural-primary` to get this layout.
 
 ## 3.11.1 — 2026-11-29
 

@@ -320,9 +320,10 @@ All fields are optional. Omitted fields are unchanged.
 
 | Case | `details[].field` | `details[].issue` | When |
 |------|-------------------|-------------------|------|
-| Unknown feature or option | `attributes.<feature_idx>` | `UNRESOLVED_ATTRIBUTE` | always (not gated by `PIM_STRICT_CREATE`) |
+| Unknown feature or option | `attributes.<feature_idx>` | `UNRESOLVED_ATTRIBUTE` | `PIM_STRICT_UPDATE` on |
 
-Nothing is written on this 400. Unknown `category_idxs` are still dropped on update.
+Nothing is written on this 400. With `PIM_STRICT_UPDATE` off (default), unknown features and options are dropped and
+the update answers 200. Unknown `category_idxs` are dropped on update either way.
 
 **Status codes:** `200`, `400`, `401`, `403`, `404` (channel or product not found)
 

@@ -159,7 +159,9 @@ own gate (`PimSettings.gaps_enabled`), Redis keys and Celery tasks.
 - Tests need Postgres 15+ — set `DATABASE_URL` (default `postgresql://postgres:postgres@localhost:5432/test`)
 - RealProduct fields (weight, EAN, dimensions) are shared -- updating affects all channels
 - `T9N_DEFAULT_LANG` defaults to `"en"` -- affects name resolution fallback
-- 13 system features (pk 1-13) are auto-created by CSV importer -- do NOT duplicate in FeatureInFeatureSet fixtures
+- System features take the low pks: migrations 0001 (`canonical_url`, `og_image`) and 0064 (`meta_title`,
+  `meta_description`, `subname`, `subname2`) seed them, `pim-features-system` loads the rest by idx. Fixtures reference
+  a feature by natural key (`feature: [idx]`) and carry no feature pk -- a pinned pk overwrites a seeded feature
 - SYSTEM features are protected via API -- cannot change scope, feature_type, or is_required; cannot delete. Service layer raises InvalidRequestError (a ValueError), views return 400
 - GLOBAL scope (2) is deprecated -- data migration 0056 converts existing GLOBAL features to BUSINESS_UNIT. API blocks scope=1 (schema) and scope=2 (service layer)
 - Managers in `managers/` are legacy import utilities (cached, stateful) -- v2 admin API uses `services/` only
