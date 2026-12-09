@@ -51,7 +51,6 @@
     currencies:
     - 3
 - model: django_pim.feature
-  pk: 3
   fields:
     scope: 1
     idx: golden-desc
@@ -75,7 +74,6 @@
     filter_type: 0
     display_order: 10
 - model: django_pim.feature
-  pk: 4
   fields:
     scope: 3
     idx: golden-material
@@ -99,7 +97,6 @@
     filter_type: 0
     display_order: 20
 - model: django_pim.feature
-  pk: 5
   fields:
     scope: 3
     idx: golden-tags
@@ -123,7 +120,6 @@
     filter_type: 0
     display_order: 30
 - model: django_pim.feature
-  pk: 6
   fields:
     scope: 3
     idx: golden-weight
@@ -177,27 +173,27 @@
   pk: 1
   fields:
     feature_set: 2
-    feature: 4
+    feature: [golden-material]
     attributes_group: null
     position: 20
 - model: django_pim.featureinfeatureset
   pk: 2
   fields:
     feature_set: 2
-    feature: 5
+    feature: [golden-tags]
     attributes_group: null
     position: 30
 - model: django_pim.featureinfeatureset
   pk: 3
   fields:
     feature_set: 2
-    feature: 6
+    feature: [golden-weight]
     attributes_group: null
     position: 40
 - model: django_pim.attribute
   pk: 1
   fields:
-    feature: 5
+    feature: [golden-tags]
     idx: golden-tag-a
     extension: null
     magento_idx: golden_tag_a
@@ -388,7 +384,7 @@
   pk: 1
   fields:
     product: 2
-    feature: 3
+    feature: [golden-desc]
     attribute: null
     value_bool: null
     value_decimal: null
@@ -433,7 +429,7 @@
   pk: 2
   fields:
     product: 3
-    feature: 3
+    feature: [golden-desc]
     attribute: null
     value_bool: null
     value_decimal: null
@@ -538,7 +534,7 @@
   pk: 3
   fields:
     product: 6
-    feature: 5
+    feature: [golden-tags]
     attribute: 1
     value_bool: null
     value_decimal: null
@@ -582,7 +578,7 @@
   pk: 4
   fields:
     product: 7
-    feature: 6
+    feature: [golden-weight]
     attribute: null
     value_bool: null
     value_decimal: '0.000000'
@@ -656,7 +652,7 @@
   pk: 5
   fields:
     product: 9
-    feature: 4
+    feature: [golden-material]
     attribute: null
     value_bool: null
     value_decimal: null
