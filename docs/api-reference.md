@@ -151,6 +151,7 @@ All product endpoints are channel-scoped. Path parameter `{channel_idx}` is alwa
 | Param | Type | Description |
 |-------|------|-------------|
 | `search` | `str` | Filter by name or SKU (case-insensitive) |
+| `sku__in` | `str` | Comma-separated exact, case-sensitive SKUs, at most 100 distinct (more is a 400 on `sku__in`); empty items and repeats dropped, unknown SKUs ignored, combines with the other filters. Example: `?sku__in=CHAIR-001,DESK-002&page_size=50` |
 | `is_enabled` | `bool` | Filter by enabled status. Accepts `true`/`1`/`yes` or `false`/`0`/`no` |
 | `ordering` | `str` | Order by field. Examples: `name`, `-name`, `sku` |
 | `page` | `int` | Page number |
