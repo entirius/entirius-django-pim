@@ -172,8 +172,8 @@ The AI studio builds its field pickers, prompts and response schemas from this c
   with the wysiwyg editor) and SELECT / MULTISELECT. PIM features are global, so all channels see the same list;
   the channel only picks the label language. Scalar, JSON and datetime features are not writable here.
 - SEO text (`is_seo` or `meta_title` / `meta_description`) is `text` with `max_length` 255 whatever its storage
-  type — it lands in meta tags, so no markup and a cap. `url_key`, `canonical_url` and `og_image` drive routes
-  and SEO, not content: they are never listed, `make_locator` rejects them, and `apply` refuses any
+  type — it lands in meta tags, so no markup and a cap. `url_key`, `canonical_url`, `og_image` and `noindex` drive
+  routes and SEO, not content: they are never listed, `make_locator` rejects them, and `apply` refuses any
   `attribute_value` proposal that names them (`ValueError`, nothing written), whoever built the locator; `revert`
   may still restore a snapshot.
 - Labels in `language`, then the channel's main language, then the idx. `language=""` = main language.

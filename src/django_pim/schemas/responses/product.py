@@ -166,6 +166,7 @@ class ProductDetailResponse(BaseModel):
     og_image: str = Field(
         "", description="Open Graph image URL for social sharing", examples=["https://example.com/og.jpg"]
     )
+    noindex: bool = Field(False, description="Search engines are asked not to index the product page", examples=[False])
     subname_t9n: dict = Field(
         default_factory=dict, description="Translated product subtitle", examples=[{"en": "Professional Edition"}]
     )
