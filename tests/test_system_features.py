@@ -191,12 +191,16 @@ class TestCheck:
     def test_names_a_type_that_keeps_the_value_elsewhere(self):
         ChannelFactory(idx="shop")
         system_features.ensure_system_features()
-        Feature.objects.filter(idx="og_image").update(feature_type=T.VARCHAR255_T9N)
+        Feature.objects.filter(idx="canonical_url").update(feature_type=T.VARCHAR255)
         Feature.objects.filter(idx="url_key").update(feature_type=T.VARCHAR255_T9N)  # same value field, no problem
+        Feature.objects.filter(idx="og_image").update(feature_type=T.VARCHAR255_T9N)  # read in both forms, no problem
 
         (message,) = self._run()
 
-        assert (message.id, message.obj["scope"]) == (MISTYPED_CODE, "og_image (VARCHAR255_T9N, expected VARCHAR255)")
+        assert (message.id, message.obj["scope"]) == (
+            MISTYPED_CODE,
+            "canonical_url (VARCHAR255, expected VARCHAR255_T9N)",
+        )
 
     def test_is_found_by_the_configuration_tag(self):
         ChannelFactory(idx="shop")

@@ -142,14 +142,19 @@ def missing_system_features(using: str = DEFAULT_DB_ALIAS) -> list[str]:
 def mistyped_system_features(using: str = DEFAULT_DB_ALIAS) -> list[str]:
     """Stored rows whose type keeps the value in another field than the product form sends it in.
 
-    TEXT_T9N against VARCHAR255_T9N is no difference: both keep ``value_txt_t9n``.
+    TEXT_T9N against VARCHAR255_T9N is no difference: both keep ``value_txt_t9n``. A translated ``og_image`` is none
+    either: the product detail, the CMS (by the stored type) and Matrix read both forms.
     """
     stored = _stored_types(using)
     field_of = ProductAttribute.get_value_name_by_feature_type
     return [
         f"{feature.idx} ({FeatureTypeEnum(stored[feature.idx]).name}, expected {feature.feature_type.name})"
         for feature in REQUIRED_SYSTEM_FEATURES
-        if feature.idx in stored and field_of(stored[feature.idx]) != field_of(feature.feature_type)
+        if feature.idx in stored
+        and field_of(stored[feature.idx]) != field_of(feature.feature_type)
+        and not (
+            feature.idx == settings.SYSTEM_FEATURE_OG_IMAGE_IDX and field_of(stored[feature.idx]) == "value_txt_t9n"
+        )
     ]
 
 

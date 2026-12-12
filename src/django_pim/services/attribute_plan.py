@@ -10,6 +10,7 @@ writes. ``create_product`` checks required features and strict references agains
 the check sees exactly what the write step will store.
 """
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 
 from ..models import Attribute, Feature, FeatureTypeEnum, Product, ProductAttribute
@@ -187,11 +188,22 @@ def plan_product_attributes(attributes: list[dict]) -> AttributePlan:
 def write_planned_attributes(product: Product, plan: AttributePlan) -> None:
     """Replace the product's rows for every planned feature (bulk delete + one bulk_create).
 
+    The new rows keep the ``overridden_langs`` of the old ones: without it a save would hand an overridden value
+    back to inheritance, and the next change on the default channel would overwrite it.
+
     ``bulk_create`` skips post_save signals — callers trigger Matrix sync themselves.
     """
     if not plan.planned:
         return
-    ProductAttribute.objects.filter(product=product, feature__in=[p.feature for p in plan.planned]).delete()
-    new_rows = [ProductAttribute(product=product, **row) for p in plan.planned for row in p.rows]
+    replaced = ProductAttribute.objects.filter(product=product, feature__in=[p.feature for p in plan.planned])
+    overridden: dict[int, set[str]] = defaultdict(set)
+    for feature_id, langs in replaced.values_list("feature_id", "overridden_langs"):
+        overridden[feature_id].update(langs or [])
+    replaced.delete()
+    new_rows = [
+        ProductAttribute(product=product, overridden_langs=sorted(overridden[p.feature.pk]), **row)
+        for p in plan.planned
+        for row in p.rows
+    ]
     if new_rows:
         ProductAttribute.objects.bulk_create(new_rows)

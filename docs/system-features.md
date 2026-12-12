@@ -61,7 +61,7 @@ to the list. Reference a feature by idx in your own fixtures (`feature: [meta_ti
 
 ## When the Type Is Wrong
 
-A feature CSV sets the type of every feature it lists, the system ones included. `og_image` listed as a translated text
-is the common case: pim then reads the translated value, and a plain `value_txt` sent for it is dropped. Correct the type
-in the CSV, import the features, and import the values again. With `PIM_STRICT_UPDATE` on, such a write answers 400
-instead (see [Required Features](./required-features/)).
+A feature CSV sets the type of every feature it lists, the system ones included. A value sent under the key of the listed
+type in the table above is then dropped. Correct the type in the CSV, import the features, and import the values again.
+`og_image` is the exception: listed as a translated text it is read in that form too, and the check does not name it.
+With `PIM_STRICT_UPDATE` on, a write under the wrong key answers 400 instead (see [Required Features](./required-features/)).

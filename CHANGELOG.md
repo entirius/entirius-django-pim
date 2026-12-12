@@ -41,6 +41,11 @@
 - What an editor typed in an SEO or subtitle field was lost when the catalogue had no such feature: the save answered
   200 and stored nothing.
 - The product detail shows `og_image` when the shop's feature is of the translated type.
+- A product save keeps the override of an inherited value. It dropped the marker, so the next change on the default
+  channel overwrote what the editor of the other channel had typed. Values lost this way are not brought back.
+- `toggle-override/`: a bool, text or translated field the default channel never filled can be overridden (it answered
+  400), and a value without languages takes the default channel's value at once when handed back, also when it was
+  marked `*` (it stayed until the default changed).
 
 ### Upgrade
 

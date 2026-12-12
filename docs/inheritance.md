@@ -103,6 +103,13 @@ Overrides work at **per-language, per-attribute** granularity:
 
 Toggle per-language overrides via `POST .../products/{sku}/toggle-override/` or the CMS inheritance field toggle.
 
+A save keeps the markers: an overridden value stays the channel's own until it is handed back. Two cases of the toggle:
+
+- **Nothing stored yet.** Overriding a bool, text or translated field the default channel never filled starts an empty
+  value of the channel's own. An option, a number or a date has no empty value, so the answer is 400: save a value first.
+- **Handing back a value without languages** (bool, number, option, plain text) takes the default channel's value at
+  once, and removes the channel's value when the default has none. A translated field hands back one language.
+
 ## Propagation
 
 When a product on the default channel is updated, changes push automatically to all inheriting products:
