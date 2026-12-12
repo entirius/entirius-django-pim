@@ -281,7 +281,7 @@ All product endpoints are channel-scoped. Path parameter `{channel_idx}` is alwa
 | Case | `details[].field` | `details[].issue` | When |
 |------|-------------------|-------------------|------|
 | Required feature without a stored value | `attributes.<feature_idx>` | `REQUIRED_FEATURE_MISSING` | `PIM_ENFORCE_REQUIRED_ON_CREATE` on |
-| Unknown feature or option | `attributes.<feature_idx>` | `UNRESOLVED_ATTRIBUTE` | `PIM_STRICT_CREATE` on |
+| Unknown feature or option, or the value under the key of another type | `attributes.<feature_idx>` | `UNRESOLVED_ATTRIBUTE` | `PIM_STRICT_CREATE` on |
 | Unknown category | `category_idxs.<idx>` | `UNRESOLVED_CATEGORY` | `PIM_STRICT_CREATE` on |
 | Unknown channel | `channel_idx` (`location: path`) | `NOT_FOUND` | always |
 | Unknown feature set | `feature_set_idx` | `NOT_FOUND` | always |
@@ -316,6 +316,14 @@ All fields are optional. Omitted fields are unchanged.
 | `category_idxs` | `list[str]\|null` | **Full replacement** of all category assignments when provided |
 
 **Response `200 ProductDetailResponse`** -- see Retrieve Product.
+
+**Validation errors (400, v2 envelope):**
+
+| Case | `details[].field` | `details[].issue` | When |
+|------|-------------------|-------------------|------|
+| Unknown feature or option, or the value under the key of another type | `attributes.<feature_idx>` | `UNRESOLVED_ATTRIBUTE` | `PIM_STRICT_UPDATE` on |
+
+Nothing is written on this 400. With `PIM_STRICT_UPDATE` off (default), they are dropped and the update answers 200. Unknown `category_idxs` are dropped on update either way.
 
 **Status codes:** `200`, `400`, `401`, `403`, `404` (channel or product not found)
 

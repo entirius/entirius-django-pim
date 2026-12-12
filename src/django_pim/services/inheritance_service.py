@@ -15,9 +15,11 @@ Three independent inheritance flags per product:
 """
 
 from collections import defaultdict
+from copy import deepcopy
 
 from django.db import transaction
 from django.db.models import Q
+from django.db.models.signals import post_save
 
 from ..exceptions import InvalidRequestError
 from ..models import (
@@ -655,18 +657,48 @@ def add_product_to_channel(
     return new_product
 
 
+# What a row holds when an override starts on a field the default channel never filled. A type that is not here (an
+# option, a number, a date) has no empty value to store.
+_EMPTY_VALUES = {
+    FeatureTypeEnum.BOOL: {"value_bool": False},
+    FeatureTypeEnum.VARCHAR255: {"value_txt": ""},
+    FeatureTypeEnum.TEXT: {"value_txt": ""},
+    FeatureTypeEnum.VARCHAR255_T9N: {"value_txt_t9n": {}},
+    FeatureTypeEnum.TEXT_T9N: {"value_txt_t9n": {}},
+}
+
+
+def _inherit_whole_value(product: Product, feature: Feature) -> ProductAttribute | None:
+    """Hand a value without languages back to the default channel: its value now, or none when it has none."""
+    rows = ProductAttribute.objects.filter(product=product, feature=feature)
+    rows.update(overridden_langs=[])
+    default_product = get_default_product_for(product)
+    if default_product and not feature.exclude_from_inheritance:
+        if ProductAttribute.objects.filter(product=default_product, feature=feature).exists():
+            _materialize_features_inner(product, default_product, {feature.pk})
+        else:
+            rows.delete()
+    # The rows were written in bulk, without signals: one post_save tells Matrix and the gap checks.
+    post_save.send(sender=Product, instance=product, created=False, raw=False, update_fields=None)
+    return rows.first()
+
+
 @transaction.atomic
-def toggle_language_override(product: Product, feature_idx: str, language: str, override: bool) -> ProductAttribute:
+def toggle_language_override(
+    product: Product, feature_idx: str, language: str, override: bool
+) -> ProductAttribute | None:
     """Toggle a language between inherited/overridden for one attribute.
 
     Args:
         product: The product (must have inheritance enabled)
         feature_idx: Feature identifier
-        language: Language ISO code
+        language: Language ISO code; a value without languages is overridden and inherited as a whole
         override: True = user controls, False = inherit from default
 
+    Returns the attribute, None when the default channel has no value to inherit.
+
     Raises:
-        ValueError: If inheritance not enabled or feature not found.
+        ValueError: If inheritance not enabled, or nothing is stored and the feature has no empty value.
     """
     is_description = feature_idx in DESCRIPTION_FEATURE_IDXS
     if is_description and not product.inherit_descriptions:
@@ -676,9 +708,13 @@ def toggle_language_override(product: Product, feature_idx: str, language: str, 
 
     feature = Feature.objects.get(idx=feature_idx)
     attr = ProductAttribute.objects.filter(product=product, feature=feature).first()
-
+    if not attr and override and feature.feature_type in _EMPTY_VALUES:
+        attr = ProductAttribute(product=product, feature=feature, **deepcopy(_EMPTY_VALUES[feature.feature_type]))
     if not attr:
         raise InvalidRequestError(f"Attribute for feature '{feature_idx}' not found on product")
+
+    if not override and not _is_t9n_type(feature.feature_type):
+        return _inherit_whole_value(product, feature)
 
     overridden = set(attr.overridden_langs or [])
 
@@ -688,7 +724,7 @@ def toggle_language_override(product: Product, feature_idx: str, language: str, 
         overridden.discard(language)
         # Re-materialize this language from default
         default_product = get_default_product_for(product)
-        if default_product and _is_t9n_type(feature.feature_type):
+        if default_product:
             default_attr = ProductAttribute.objects.filter(product=default_product, feature=feature).first()
             if default_attr:
                 target_t9n = attr.value_txt_t9n or {}

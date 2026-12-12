@@ -91,7 +91,7 @@ def _unresolved_response(exc: UnresolvedAttributesError) -> Response:
             field=f"attributes.{feature_idx}",
             location="body",
             issue="UNRESOLVED_ATTRIBUTE",
-            description=f"Feature or option for '{feature_idx}' does not exist and would be dropped.",
+            description=f"Feature or option for '{feature_idx}' does not exist, or the value is under the key of another type.",
         )
         for feature_idx in exc.unresolved_attributes
     ]
@@ -100,7 +100,7 @@ def _unresolved_response(exc: UnresolvedAttributesError) -> Response:
             field=f"category_idxs.{category_idx}",
             location="body",
             issue="UNRESOLVED_CATEGORY",
-            description=f"Category '{category_idx}' does not exist in this channel and would be dropped.",
+            description=f"Category '{category_idx}' does not exist in this channel.",
         )
         for category_idx in exc.unknown_category_idxs
     ]
@@ -523,7 +523,12 @@ class ProductViewSet(viewsets.ViewSet):
 
     @extend_schema(
         summary="Update product",
-        description="Partially update a product. RealProduct fields (weight, EAN, etc.) are shared across all channels using this SKU.",
+        description=(
+            "Partially update a product. RealProduct fields (weight, EAN, etc.) are shared across all channels "
+            "using this SKU. With `PIM_STRICT_UPDATE` on, attributes that name unknown features or unknown / "
+            "foreign options, or carry the value under the key of another feature type, answer 400 (`UNRESOLVED_ATTRIBUTE`) and nothing is written; off (default), they are "
+            "dropped. Unknown `category_idxs` are dropped either way."
+        ),
         parameters=[
             OpenApiParameter(
                 name="channel_idx",
@@ -537,7 +542,7 @@ class ProductViewSet(viewsets.ViewSet):
             ),
         ],
         request=UpdateProductRequest,
-        responses={200: ProductDetailResponse},
+        responses={200: ProductDetailResponse, 400: ErrorResponse},
     )
     def partial_update(self, request: Request, channel_idx: str, sku: str) -> Response:
         """Partially update a product by SKU."""
@@ -555,6 +560,8 @@ class ProductViewSet(viewsets.ViewSet):
                 _build_product_detail_response(product, language=get_channel_language(channel_idx)).model_dump(),
                 status=status.HTTP_200_OK,
             )
+        except UnresolvedAttributesError as exc:
+            return _unresolved_response(exc)
         except Product.DoesNotExist:
             raise drf_exceptions.NotFound(f"Product '{sku}' not found in channel '{channel_idx}'") from None
         except Channel.DoesNotExist:

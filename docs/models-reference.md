@@ -1416,23 +1416,9 @@ The `managers/` directory contains stateful legacy utilities used by CSV importe
 
 ## System Features
 
-System features (`scope=SYSTEM`) are auto-created from the fixture `pim-features-system.yaml` and the 13 idx constants defined in `settings.py`. PKs 1-6 are in the fixture; the remaining 7 are created programmatically by the CSV importer.
-
-| PK | idx | feature_type | display_order | Notes |
-|----|-----|-------------|---------------|-------|
-| 1 | `name` | TEXT_T9N (6) | 1 | Product name; required=True |
-| 2 | `short_description` | TEXT_T9N (6) | 2 | Short description |
-| 3 | `description` | TEXT_T9N (6) | 3 | Full description |
-| 4 | `url_key` | TEXT_T9N (6) | 4 | URL slug; is_visible=False |
-| 5 | `size_table` | JSON (9) | 5 | Size chart JSON; is_visible=False |
-| 6 | `rich_content` | JSON (9) | 6 | Rich content JSON; is_visible=False, is_searchable=False |
-| -- | `badge` | -- | -- | Promotional badge |
-| -- | `brand` | -- | -- | Brand name |
-| -- | `subname` | -- | -- | Product subtitle |
-| -- | `subname2` | -- | -- | Second subtitle |
-| -- | `extension` | -- | -- | Extension data |
-| -- | `meta_title` | -- | -- | SEO title |
-| -- | `meta_description` | -- | -- | SEO meta description |
+System features (`scope=SYSTEM`) use the idx constants of `settings.py`. Thirteen of them must exist in every catalogue
+and are created where missing: names, types and how that works are in [System Features](./system-features/). The rest are
+reserved but optional: `badge`, `brand`, `extension`, `max_limit_bundle`, `min_limit_bundle`, `option_titles`, `volume`.
 
 All system feature idxs are listed in `settings.SYSTEM_FEATURES_IDXS`. The `Feature.save()` method raises `AssertionError` if a non-SYSTEM feature attempts to use one of these reserved idxs.
 

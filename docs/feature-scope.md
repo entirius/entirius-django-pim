@@ -15,11 +15,9 @@ Features in PIM have a `scope` field that controls visibility, editability, and 
 
 ## SYSTEM Features
 
-13 features are reserved as SYSTEM scope. They form the structural backbone of every product:
-
-`name`, `description`, `short_description`, `url_key`, `badge`, `brand`, `subname`, `subname2`, `size_table`, `extension`, `meta_title`, `meta_description`, `rich_content`
-
-Defined in `django_pim.settings.SYSTEM_FEATURES_IDXS`.
+The idxs in `django_pim.settings.SYSTEM_FEATURES_IDXS` are reserved for SYSTEM scope. Thirteen of them (`name`,
+`url_key`, the SEO fields …) must exist in every catalogue and are created where missing; see
+[System Features](./system-features/).
 
 `is_required` on a SYSTEM feature applies to every feature set. The per-set override on a membership is
 rejected for SYSTEM features (400 in the API). See [Required Features](./required-features/).
@@ -36,7 +34,7 @@ rejected for SYSTEM features (400 in the API). See [Required Features](./require
 | Change `feature_type` | No | Would break all existing ProductAttribute values |
 | Change `is_required` | No | Structural flag |
 | Delete | No | Would corrupt product data |
-| Create with scope=1 | No | System features are managed by the import pipeline |
+| Create with scope=1 | No | System features come from `migrate`, see [System Features](./system-features/) |
 
 Product attribute **values** on SYSTEM features (e.g., a product's name or description) remain fully editable. The protection is on the Feature definition, not on per-product values.
 

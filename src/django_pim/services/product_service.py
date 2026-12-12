@@ -237,18 +237,17 @@ def get_product_detail(channel_idx: str, sku: str) -> Product:
     )
 
 
-def _set_product_attributes(product: Product, attributes: list[dict]) -> None:
-    """Set product attribute values, replacing existing values per feature.
+def _set_product_attributes(product: Product, plan: AttributePlan) -> None:
+    """Write a planned attribute set, replacing existing values per feature.
 
     If the incoming data carries a non-null value, the existing record is
     replaced. If all value fields are null, the attribute is left untouched
     (the CMS sends the full feature set, not just changed features).
 
-    Plan (2 reads: Feature, Attribute) then write (1 bulk delete, 1 bulk_create) regardless of
-    attribute count; see ``attribute_plan``. bulk_create skips post_save signals — callers must
-    trigger Matrix sync explicitly when needed (see update_product).
+    The caller plans (``plan_product_attributes``, 2 reads); this writes with 1 bulk delete and 1 bulk_create
+    regardless of attribute count. bulk_create skips post_save signals — callers must trigger Matrix sync
+    explicitly when needed (see update_product).
     """
-    plan = plan_product_attributes(attributes)
     guard_changed_url_keys(plan, product)
     write_planned_attributes(product, plan)
 
@@ -267,6 +266,7 @@ def _set_product_categories(product: Product, channel: Channel, category_idxs: l
 
 ENFORCE_REQUIRED_SETTING = "PIM_ENFORCE_REQUIRED_ON_CREATE"
 STRICT_CREATE_SETTING = "PIM_STRICT_CREATE"
+STRICT_UPDATE_SETTING = "PIM_STRICT_UPDATE"
 
 
 def _flag(explicit: bool | None, setting_name: str) -> bool:
@@ -301,6 +301,11 @@ def _refuse_unresolved(plan: AttributePlan, channel: Channel, category_idxs: lis
     unknown_categories = [idx for idx in category_idxs if idx not in known]
     if plan.unresolved or unknown_categories:
         raise UnresolvedAttributesError(list(plan.unresolved), unknown_categories)
+
+
+def _refuse_unresolved_attributes(plan: AttributePlan) -> None:
+    if plan.unresolved:
+        raise UnresolvedAttributesError(list(plan.unresolved), [])
 
 
 @transaction.atomic
@@ -455,13 +460,18 @@ def _propagate_if_default(product: Product, fields: dict) -> None:
 
 
 @transaction.atomic
-def update_product(channel_idx: str, sku: str, **fields) -> Product:
+def update_product(channel_idx: str, sku: str, strict: bool | None = None, **fields) -> Product:
     """
     Update a product. RealProduct fields (weight, EAN, etc.) are shared across channels.
+
+    ``strict`` defaults to None = read ``PIM_STRICT_UPDATE`` (False unless set) at call time; an explicit bool
+    wins. Not strict: attributes naming unknown features or unknown / foreign options are dropped, as before.
+    Unknown ``category_idxs`` are dropped either way.
 
     Raises:
         Channel.DoesNotExist: If channel_idx does not exist
         Product.DoesNotExist: If product with SKU not found in shop
+        UnresolvedAttributesError: strict, and the attributes name unknown features or options; nothing is written
     """
     channel = Channel.objects.get(idx=channel_idx)
     product = (
@@ -470,15 +480,19 @@ def update_product(channel_idx: str, sku: str, **fields) -> Product:
         .get()
     )
 
+    attributes_changed = "attributes" in fields and fields["attributes"] is not None
+    plan = plan_product_attributes(fields["attributes"]) if attributes_changed else None
+    if plan is not None and _flag(strict, STRICT_UPDATE_SETTING):
+        _refuse_unresolved_attributes(plan)
+
     rp_changed = _update_real_product_fields(product.real_product, fields)
     product_changed = _update_product_fields(product, fields)
     inheritance_changed = _apply_inheritance_flags(product, fields)
 
-    attributes_changed = "attributes" in fields and fields["attributes"] is not None
     categories_changed = "category_idxs" in fields and fields["category_idxs"] is not None
 
     if attributes_changed:
-        _set_product_attributes(product, fields["attributes"])
+        _set_product_attributes(product, plan)
     if categories_changed:
         _set_product_categories(product, channel, fields["category_idxs"])
 
@@ -614,7 +628,6 @@ SYSTEM_T9N_KEYS = (
     "subname2",
     "canonical_url",
 )
-SYSTEM_PLAIN_KEYS = ("og_image",)
 
 
 def _build_attribute_data(pa, language: str | None, default_attrs: dict) -> dict:
@@ -647,14 +660,17 @@ def _build_attribute_data(pa, language: str | None, default_attrs: dict) -> dict
 def _build_system_values(product_attrs: list) -> tuple[dict, dict]:
     """Extract system feature t9n and plain values from pre-fetched attributes."""
     system_t9n = {k: {} for k in SYSTEM_T9N_KEYS}
-    system_plain = dict.fromkeys(SYSTEM_PLAIN_KEYS, "")
+    system_plain = {"og_image": "", "noindex": False}
     for pa in product_attrs:
         if pa.feature.scope != FeatureScopeEnum.SYSTEM:
             continue
         if pa.feature.idx in system_t9n:
             system_t9n[pa.feature.idx] = pa.value_txt_t9n or {}
-        elif pa.feature.idx in system_plain:
-            system_plain[pa.feature.idx] = pa.value_txt or ""
+        elif pa.feature.idx == "og_image":
+            # A shop whose CSV typed the feature as translated keeps the address in value_txt_t9n.
+            system_plain["og_image"] = pa.value_txt or next(filter(None, (pa.value_txt_t9n or {}).values()), "")
+        elif pa.feature.idx == "noindex":
+            system_plain["noindex"] = bool(pa.value_bool)
     return system_t9n, system_plain
 
 
@@ -723,6 +739,7 @@ def build_product_detail_data(product: Product, language: str | None = None) -> 
         "meta_description_t9n": system_t9n["meta_description"],
         "canonical_url_t9n": system_t9n["canonical_url"],
         "og_image": system_plain["og_image"],
+        "noindex": system_plain["noindex"],
         "subname_t9n": system_t9n["subname"],
         "subname2_t9n": system_t9n["subname2"],
         "visibility": product.visibility,

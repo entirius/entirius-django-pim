@@ -329,7 +329,11 @@ def emit_fixture(path: str | None = None) -> str:
         # (the YAML serializer cannot represent IntEnum / TextChoices objects).
         for obj in objs:
             obj.refresh_from_db()
-        data = serializers.serialize("yaml", objs, indent=2)
+        # Features by idx, never by pk: pim migrations seed system features on the low pks, so a pinned pk would
+        # overwrite one of them and every `feature: <pk>` would point elsewhere.
+        data = serializers.serialize(
+            "yaml", objs, indent=2, use_natural_foreign_keys=True, use_natural_primary_keys=True
+        )
         transaction.set_rollback(True)  # leave the DB exactly as we found it
         return data
 

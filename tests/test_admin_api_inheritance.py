@@ -936,10 +936,10 @@ class TestToggleLanguageOverride:
         assert "en" not in attr.overridden_langs
         assert attr.value_txt_t9n["en"] == "Chair"
 
-    def test_raises_when_attribute_not_found(self, inheriting_product):
+    def test_raises_when_there_is_nothing_to_inherit_back(self, inheriting_product):
         # No ProductAttribute for name feature yet
         with pytest.raises(ValueError):
-            toggle_language_override(inheriting_product, "name", "en", override=True)
+            toggle_language_override(inheriting_product, "name", "en", override=False)
 
     def test_raises_when_description_inheritance_not_enabled(self, inheriting_product, name_feature):
         """name is a description feature — needs inherit_descriptions=True."""

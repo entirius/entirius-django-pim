@@ -85,6 +85,7 @@ src/django_pim/
 │   ├── category_service.py         #   list, get, detail, create, update, delete
 │   ├── feature_service.py          #   list, get, create, update, delete, resolve_name
 │   ├── feature_set_service.py      #   list, get, create, update, delete, bulk_add/remove
+│   ├── system_features.py          #   the features every catalogue must have; creates missing ones after migrate
 │   ├── attribute_service.py        #   list, get, create, update, delete, resolve_name
 │   ├── attributes_group_service.py #   list, get, create, update, delete, resolve_name
 │   ├── product_link_type_service.py #  list, get, create, update, delete, resolve_name
@@ -110,6 +111,7 @@ src/django_pim/
 │   └── feature_set_filter.py       #   category
 │
 ├── settings.py                     # T9N_DEFAULT_LANG, system feature idxs, units, signal and gap tuning
+├── checks.py                       # configuration checks (tag entirius_config), shown in the CMS by munin
 ├── admin.py                        # Django admin
 └── urls.py                         # v1 + v2 URL routing
 ```
@@ -145,6 +147,7 @@ own gate (`PimSettings.gaps_enabled`), Redis keys and Celery tasks.
 | Lookup provider, create hook | `docs/lookup-provider.md` |
 | Quality gaps: model, detection, recompute, admin API | `docs/quality.md`, `docs/cold-start.md` |
 | Channel inheritance | `docs/inheritance.md` |
+| System features: the required list, how to add one | `docs/system-features.md` |
 | Required features, feature scope | `docs/required-features.md`, `docs/feature-scope.md` |
 | Management commands | `docs/commands.md` |
 | Testing, factories, golden fixture | `docs/testing.md` |
@@ -159,7 +162,11 @@ own gate (`PimSettings.gaps_enabled`), Redis keys and Celery tasks.
 - Tests need Postgres 15+ — set `DATABASE_URL` (default `postgresql://postgres:postgres@localhost:5432/test`)
 - RealProduct fields (weight, EAN, dimensions) are shared -- updating affects all channels
 - `T9N_DEFAULT_LANG` defaults to `"en"` -- affects name resolution fallback
-- 13 system features (pk 1-13) are auto-created by CSV importer -- do NOT duplicate in FeatureInFeatureSet fixtures
+- **A feature the code reads or writes by idx goes on `REQUIRED_SYSTEM_FEATURES`** (`services/system_features.py`), never
+  into a migration and never only into a fixture: `migrate` (once a channel exists), `pim_ensure_system_features` and the
+  checks `pim.system_features` / `pim.system_feature_types` all use that list. Steps: `docs/system-features.md` § Add a System Feature
+- Fixtures reference a feature by natural key (`feature: [idx]`) and carry no feature pk: a pinned pk overwrites the row
+  that has it (migration 0001 puts `canonical_url` and `og_image` on the low pks)
 - SYSTEM features are protected via API -- cannot change scope, feature_type, or is_required; cannot delete. Service layer raises InvalidRequestError (a ValueError), views return 400
 - GLOBAL scope (2) is deprecated -- data migration 0056 converts existing GLOBAL features to BUSINESS_UNIT. API blocks scope=1 (schema) and scope=2 (service layer)
 - Managers in `managers/` are legacy import utilities (cached, stateful) -- v2 admin API uses `services/` only
