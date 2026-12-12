@@ -1416,25 +1416,9 @@ The `managers/` directory contains stateful legacy utilities used by CSV importe
 
 ## System Features
 
-System features (`scope=SYSTEM`) use the idx constants defined in `settings.py`. Migrations create `canonical_url`, `og_image`, `meta_title`, `meta_description`, `subname` and `subname2`; the fixture `pim-features-system.yaml` creates or updates `name` … `rich_content` by idx (natural key, no pk); the CSV importer creates the rest when it needs them.
-
-| # | idx | feature_type | display_order | Notes |
-|----|-----|-------------|---------------|-------|
-| 1 | `name` | TEXT_T9N (6) | 1 | Product name; required=True |
-| 2 | `short_description` | TEXT_T9N (6) | 2 | Short description |
-| 3 | `description` | TEXT_T9N (6) | 3 | Full description |
-| 4 | `url_key` | TEXT_T9N (6) | 4 | URL slug; is_visible=False |
-| 5 | `size_table` | JSON (9) | 5 | Size chart JSON; is_visible=False |
-| 6 | `rich_content` | JSON (9) | 6 | Rich content JSON; is_visible=False, is_searchable=False |
-| -- | `badge` | -- | -- | Promotional badge |
-| -- | `brand` | -- | -- | Brand name |
-| -- | `subname` | TEXT_T9N (6) | 10 | Product subtitle; created by migration 0064 |
-| -- | `subname2` | TEXT_T9N (6) | 10 | Second subtitle; created by migration 0064 |
-| -- | `extension` | -- | -- | Extension data |
-| -- | `meta_title` | TEXT_T9N (6) | 10 | SEO title; created by migration 0064 |
-| -- | `meta_description` | TEXT_T9N (6) | 10 | SEO meta description; created by migration 0064 |
-| -- | `canonical_url` | VARCHAR255_T9N (4) | 10 | SEO canonical URL; created by migrations |
-| -- | `og_image` | VARCHAR255 (3) | 10 | SEO Open Graph image; created by migrations |
+System features (`scope=SYSTEM`) use the idx constants of `settings.py`. Thirteen of them must exist in every catalogue
+and are created where missing: names, types and how that works are in [System Features](./system-features/). The rest are
+reserved but optional: `badge`, `brand`, `extension`, `max_limit_bundle`, `min_limit_bundle`, `option_titles`, `volume`.
 
 All system feature idxs are listed in `settings.SYSTEM_FEATURES_IDXS`. The `Feature.save()` method raises `AssertionError` if a non-SYSTEM feature attempts to use one of these reserved idxs.
 

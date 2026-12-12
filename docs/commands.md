@@ -3,6 +3,16 @@ title: Management Commands
 description: PIM management commands reference
 ---
 
+## pim_ensure_system_features
+
+Creates the system features the product form relies on (`name`, `url_key`, `meta_title`, `noindex` …) where they are
+missing. `migrate` does the same once the database has a channel, so run it in a first setup, after the first channel is
+created. Existing features are never changed and a second run finds nothing. See [System Features](./system-features/).
+
+```bash
+python manage.py pim_ensure_system_features
+```
+
 ## pim_inheritance
 
 Manage product inheritance between PIM channels. See [Inheritance](./inheritance/) for concepts.

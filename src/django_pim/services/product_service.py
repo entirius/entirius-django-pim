@@ -628,7 +628,6 @@ SYSTEM_T9N_KEYS = (
     "subname2",
     "canonical_url",
 )
-SYSTEM_PLAIN_KEYS = ("og_image",)
 
 
 def _build_attribute_data(pa, language: str | None, default_attrs: dict) -> dict:
@@ -661,14 +660,17 @@ def _build_attribute_data(pa, language: str | None, default_attrs: dict) -> dict
 def _build_system_values(product_attrs: list) -> tuple[dict, dict]:
     """Extract system feature t9n and plain values from pre-fetched attributes."""
     system_t9n = {k: {} for k in SYSTEM_T9N_KEYS}
-    system_plain = dict.fromkeys(SYSTEM_PLAIN_KEYS, "")
+    system_plain = {"og_image": "", "noindex": False}
     for pa in product_attrs:
         if pa.feature.scope != FeatureScopeEnum.SYSTEM:
             continue
         if pa.feature.idx in system_t9n:
             system_t9n[pa.feature.idx] = pa.value_txt_t9n or {}
-        elif pa.feature.idx in system_plain:
-            system_plain[pa.feature.idx] = pa.value_txt or ""
+        elif pa.feature.idx == "og_image":
+            # A shop whose CSV typed the feature as translated keeps the address in value_txt_t9n.
+            system_plain["og_image"] = pa.value_txt or next(filter(None, (pa.value_txt_t9n or {}).values()), "")
+        elif pa.feature.idx == "noindex":
+            system_plain["noindex"] = bool(pa.value_bool)
     return system_t9n, system_plain
 
 
@@ -737,6 +739,7 @@ def build_product_detail_data(product: Product, language: str | None = None) -> 
         "meta_description_t9n": system_t9n["meta_description"],
         "canonical_url_t9n": system_t9n["canonical_url"],
         "og_image": system_plain["og_image"],
+        "noindex": system_plain["noindex"],
         "subname_t9n": system_t9n["subname"],
         "subname2_t9n": system_t9n["subname2"],
         "visibility": product.visibility,

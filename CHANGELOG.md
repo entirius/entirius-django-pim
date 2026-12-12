@@ -4,18 +4,29 @@
 
 ### Added
 
+- Product `noindex`: a BOOL system feature (`noindex`) and a `noindex` field in the product detail. `true` asks search
+  engines not to index the product page; categories have had the same switch. AI may not write it.
+- The system features the product form relies on are created where they are missing: `name`, `short_description`,
+  `description`, `url_key`, `size_table`, `rich_content`, `subname`, `subname2`, `meta_title`, `meta_description`,
+  `canonical_url`, `og_image`, `noindex`. `migrate` does it once the database has a channel,
+  `manage.py pim_ensure_system_features` on demand. Existing features are never changed. See `docs/system-features.md`.
+- Configuration checks `pim.system_features` and `pim.system_feature_types` (tag `entirius_config`, shown in the CMS by
+  django-munin): the required system features that are missing, and those whose type keeps the value in another field
+  than the product form sends.
 - Admin product list (`GET <channel_idx>/products/`): `sku__in`, comma-separated exact, case-sensitive SKUs (at most
-  100 distinct), so a
-  screen that knows its SKUs (e.g. a stock list) gets their names and thumbnails in one request
+  100 distinct), so a screen that knows its SKUs (e.g. a stock list) gets their names and thumbnails in one request
   (`?sku__in=A,B,C&page_size=50`). Empty items are dropped, unknown SKUs ignored, the other filters, the ordering
   and the pagination apply as before; more than 100 SKUs is a 400 naming `sku__in`.
 - `PIM_STRICT_UPDATE` (default `False`) and `update_product(..., strict=None)`: with it on, a product update
-  (`PATCH products/<sku>/`) whose attributes name an unknown feature or an unknown / foreign option answers the same
-  400 as strict create (`UNRESOLVED_ATTRIBUTE` per `attributes.<idx>`) and writes nothing. Off, they are dropped and
-  the update answers 200, as before. Unknown `category_idxs` on update are dropped either way.
+  (`PATCH products/<sku>/`) whose attributes name an unknown feature or an unknown / foreign option, or carry the value
+  under the key of another type, answers the same 400 as strict create (`UNRESOLVED_ATTRIBUTE` per `attributes.<idx>`)
+  and writes nothing. Off, they are dropped and the update answers 200, as before. Unknown `category_idxs` on update are
+  dropped either way.
 
 ### Changed
 
+- Strict create (`PIM_STRICT_CREATE`) also refuses a value sent under the key of another type (`value_txt` for a
+  translated feature); it was dropped without an error.
 - The enrichment adapter updates attributes strictly whatever `PIM_STRICT_UPDATE` says and reports an unknown
   feature or option as `ValueError`, as its contract promises.
 - The `UNRESOLVED_ATTRIBUTE` / `UNRESOLVED_CATEGORY` descriptions no longer say the value "would be dropped": the
@@ -27,20 +38,20 @@
 
 ### Fixed
 
-- Migration `0064_missing_system_features` creates the SEO system features `meta_title` (TEXT_T9N),
-  `meta_description` (TEXT_T9N), `canonical_url` (VARCHAR255_T9N) and `og_image` (VARCHAR255), and the features
-  `subname` and `subname2` (TEXT_T9N) when missing: scope SYSTEM, not visible, `is_seo` on the SEO ones. A feature
-  that already exists under one of these idx is left as it is: its type and its flags, `is_seo` included, stay.
+- What an editor typed in an SEO or subtitle field was lost when the catalogue had no such feature: the save answered
+  200 and stored nothing.
+- The product detail shows `og_image` when the shop's feature is of the translated type.
 
 ### Upgrade
 
-- Fixtures that pin feature pks clash with the features migrations seed on the low pks. A shop fixture that dumps
-  features with the old system layout (`name` … `rich_content` under pk 1-6) and is loaded after
-  `pim-features-system` fails with an IntegrityError on `idx` when pk 1-6 already hold other features, e.g. on a fresh
-  database; loaded alone it overwrites pk 1-6 and removes the features migrations created there. Drop the `pk` from
-  feature rows and reference features by idx wherever a fixture points at one by pk: `ProductAttribute.feature`,
-  `FeatureInFeatureSet.feature`, `Attribute.feature` (`feature: [meta_title]` instead of `feature: 3`). Dump with
-  `dumpdata --natural-foreign --natural-primary` to get this layout.
+- `noindex` is a reserved idx now. Migration 0064 moves a shop's own `noindex` feature to SYSTEM scope; its type stays,
+  and the check names it when it is not BOOL.
+- A first setup that creates the channel after `migrate` runs `manage.py pim_ensure_system_features` next.
+- A fixture that pins feature pks overwrites the features that have them. Drop the `pk` from feature rows and reference
+  features by idx wherever a fixture points at one by pk: `ProductAttribute.feature`, `FeatureInFeatureSet.feature`,
+  `Attribute.feature` (`feature: [meta_title]` instead of `feature: 3`). Dump with
+  `dumpdata --natural-foreign --natural-primary` to get this layout. Fixtures that pin pks keep loading on a fresh
+  database as before: nothing is created there until a channel exists.
 
 ## 3.11.1 — 2026-11-29
 

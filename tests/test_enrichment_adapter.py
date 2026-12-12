@@ -2050,10 +2050,8 @@ class TestDescribeFields:
 
     def test_seo_text_is_capped_plain_text(self):
         channel = _en_channel()
-        # migration 0064 seeds meta_description, --nomigrations does not
-        models.Feature.objects.get_or_create(
-            idx="meta_description",
-            defaults={"feature_type": FeatureTypeEnum.TEXT_T9N, "scope": models.FeatureScopeEnum.SYSTEM},
+        FeatureFactory(
+            idx="meta_description", feature_type=FeatureTypeEnum.TEXT_T9N, scope=models.FeatureScopeEnum.SYSTEM
         )
         FeatureFactory(idx="enr_seo_note", feature_type=FeatureTypeEnum.TEXT_T9N, is_seo=True)
 

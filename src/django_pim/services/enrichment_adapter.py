@@ -139,6 +139,7 @@ from ..settings import (
     SEO_FEATURE_IDXS,
     SYSTEM_FEATURE_CANONICAL_URL_IDX,
     SYSTEM_FEATURE_NAME_IDX,
+    SYSTEM_FEATURE_NOINDEX_IDX,
     SYSTEM_FEATURE_OG_IMAGE_IDX,
     SYSTEM_FEATURE_URL_KEY_IDX,
 )
@@ -180,7 +181,12 @@ _MAX_OPTIONS = 200
 _SEO_TEXT_SHAPE = ("text", 255, True)
 # System fields that drive routes and SEO, not content — never offered to (or addressable by) the AI.
 _NON_WRITABLE_IDXS = frozenset(
-    {SYSTEM_FEATURE_URL_KEY_IDX, SYSTEM_FEATURE_CANONICAL_URL_IDX, SYSTEM_FEATURE_OG_IMAGE_IDX}
+    {
+        SYSTEM_FEATURE_URL_KEY_IDX,
+        SYSTEM_FEATURE_CANONICAL_URL_IDX,
+        SYSTEM_FEATURE_OG_IMAGE_IDX,
+        SYSTEM_FEATURE_NOINDEX_IDX,
+    }
 )
 
 # Namespace of `category_of` refs: memory entries share `subject_module="pim"` with SKUs.

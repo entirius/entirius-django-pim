@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 from django.apps import AppConfig
+from django.db.models.signals import post_migrate
 
 
 class DjangoPimConfig(AppConfig):
@@ -29,4 +30,8 @@ class DjangoPimConfig(AppConfig):
     access_route_rules = []
 
     def ready(self):
+        from django_pim import checks  # noqa: F401
+        from django_pim.services.system_features import ensure_after_migrate
         from django_pim.signals import handlers  # noqa: F401
+
+        post_migrate.connect(ensure_after_migrate, sender=self, dispatch_uid="django_pim.ensure_system_features")
