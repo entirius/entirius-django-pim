@@ -39,7 +39,8 @@ class UnresolvedAttributesError(Exception):
     """Strict create or update: the payload references features, options or categories that do not exist.
 
     ``unresolved_attributes`` holds feature idxs (unknown feature, or a feature whose option idx
-    is unknown / belongs to another feature); ``unknown_category_idxs`` the unknown category idxs.
+    is unknown / belongs to another feature, or whose value came under the key of another type);
+    ``unknown_category_idxs`` the unknown category idxs.
     """
 
     def __init__(self, unresolved_attributes: list[str], unknown_category_idxs: list[str]) -> None:

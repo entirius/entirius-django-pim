@@ -26,6 +26,16 @@ _DECIMAL_TYPES = (
 _TEXT_TYPES = (FeatureTypeEnum.VARCHAR255, FeatureTypeEnum.TEXT)
 _T9N_TYPES = (FeatureTypeEnum.VARCHAR255_T9N, FeatureTypeEnum.TEXT_T9N)
 _JSON_TYPES = (FeatureTypeEnum.JSON, FeatureTypeEnum.JSON_T9N)
+_VALUE_KEYS = (
+    "value_bool",
+    "value_decimal",
+    "value_txt",
+    "value_txt_t9n",
+    "value_json",
+    "value_datetime",
+    "attribute_idx",
+    "attribute_idxs",
+)
 
 
 @dataclass(frozen=True)
@@ -75,6 +85,13 @@ def has_attribute_value(attr_data: dict, feature_type: int) -> bool:
     if feature_type == FeatureTypeEnum.DATETIME:
         return attr_data.get("value_datetime") is not None
     return False
+
+
+def _is_misplaced(attr_data: dict, feature_type: int) -> bool:
+    """The payload has a value, but under the key of another type (``value_txt`` for a translated feature)."""
+    if has_attribute_value(attr_data, feature_type):
+        return False
+    return any(attr_data.get(key) not in (None, "", {}, []) for key in _VALUE_KEYS)
 
 
 def _row_is_supplied(feature: Feature, row: dict) -> bool:
@@ -134,11 +151,17 @@ def plan_product_attributes(attributes: list[dict]) -> AttributePlan:
     """Resolve features and options and decide what a write would store. Reads only.
 
     Features with no value for their type (or unknown) are left out of ``planned`` — the write
-    step leaves their existing rows untouched. Unknown features and unknown / foreign options
-    are recorded in ``unresolved`` (by feature idx) and dropped from the rows.
+    step leaves their existing rows untouched. Unknown features, unknown / foreign options and
+    values under the key of another type are recorded in ``unresolved`` (by feature idx) and
+    dropped from the rows.
     """
     features_by_idx = {f.idx: f for f in Feature.objects.filter(idx__in=[a["feature_idx"] for a in attributes])}
     plan = AttributePlan(unresolved={a["feature_idx"] for a in attributes if a["feature_idx"] not in features_by_idx})
+    plan.unresolved |= {
+        a["feature_idx"]
+        for a in attributes
+        if (feature := features_by_idx.get(a["feature_idx"])) and _is_misplaced(a, feature.feature_type)
+    }
     inputs = [
         (attr_data, features_by_idx[attr_data["feature_idx"]])
         for attr_data in attributes

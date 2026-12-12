@@ -91,7 +91,7 @@ def _unresolved_response(exc: UnresolvedAttributesError) -> Response:
             field=f"attributes.{feature_idx}",
             location="body",
             issue="UNRESOLVED_ATTRIBUTE",
-            description=f"Feature or option for '{feature_idx}' does not exist.",
+            description=f"Feature or option for '{feature_idx}' does not exist, or the value is under the key of another type.",
         )
         for feature_idx in exc.unresolved_attributes
     ]
@@ -526,7 +526,7 @@ class ProductViewSet(viewsets.ViewSet):
         description=(
             "Partially update a product. RealProduct fields (weight, EAN, etc.) are shared across all channels "
             "using this SKU. With `PIM_STRICT_UPDATE` on, attributes that name unknown features or unknown / "
-            "foreign options answer 400 (`UNRESOLVED_ATTRIBUTE`) and nothing is written; off (default), they are "
+            "foreign options, or carry the value under the key of another feature type, answer 400 (`UNRESOLVED_ATTRIBUTE`) and nothing is written; off (default), they are "
             "dropped. Unknown `category_idxs` are dropped either way."
         ),
         parameters=[

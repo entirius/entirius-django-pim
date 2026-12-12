@@ -105,14 +105,14 @@ belongs to another feature, an unknown category idx. With strict on, `create_pro
 `UnresolvedAttributesError` (also not a `ValueError`) and writes nothing. It carries `unresolved_attributes`
 (feature idxs, sorted) and `unknown_category_idxs` (sorted). Strict runs before the required check.
 
-Strict update checks attributes only: an unknown feature, or an option that does not exist or belongs to another
-feature, raises `UnresolvedAttributesError` before anything is written, RealProduct fields included. Unknown
+Strict update checks attributes only: an unknown feature, an option that does not exist or belongs to another
+feature, or a value under the key of another type (`value_txt` for a translated feature), raises `UnresolvedAttributesError` before anything is written, RealProduct fields included. Unknown
 `category_idxs` on update are dropped either way. The flag is off by default because the CMS sends the whole
 feature set on save: one feature or option deleted while a form is open would turn every save of that product into a
 400. The enrichment adapter always updates strictly and reports the refusal as `ValueError`.
 
-Values that are simply absent or sent under the wrong type are still ignored, not reported: the CMS sends a
-whole feature set and expects untouched fields to stay untouched.
+Both refuse a value sent under the key of another type. Absent and empty values are still ignored, not reported: the
+CMS sends a whole feature set and expects untouched fields to stay untouched.
 
 ## Settings
 
