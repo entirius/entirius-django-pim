@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Admin product list (`GET <channel_idx>/products/?search=`) on a large catalogue: the name match is an `EXISTS` on
+  the product's name attribute instead of a JOIN over every attribute row with `SELECT DISTINCT`, and the list counts
+  once per request instead of twice. Same results: name in any of the channel's languages, SKU or EAN fragment.
+
 ## 3.12.0 — 2026-12-12
 
 ### Added

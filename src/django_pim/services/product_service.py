@@ -53,17 +53,18 @@ ORDERING_MAP: dict[str, str] = {
 }
 
 
-def _build_name_search_q(term: str, language_codes: list[str] | None = None) -> Q:
-    """Build Q filter for product name via translated attributes.
+def _build_search_q(term: str, language_codes: list[str] | None = None) -> Q:
+    """Match a product by name (any of the given languages), SKU or EAN.
 
-    Searches across all provided languages (from channel.languages M2M).
+    The name match is an EXISTS on the product's one name attribute: a JOIN over every
+    attribute row needed DISTINCT and made each COUNT scan the whole attribute table.
     Falls back to T9N_DEFAULT_LANG if no languages given.
     """
-    langs = language_codes or [T9N_DEFAULT_LANG]
     name_q = Q()
-    for lang in langs:
-        name_q |= Q(**{f"products_attributes__value_txt_t9n__{lang}__icontains": term})
-    return name_q & Q(products_attributes__feature__idx=SYSTEM_FEATURE_NAME_IDX)
+    for lang in language_codes or [T9N_DEFAULT_LANG]:
+        name_q |= Q(**{f"value_txt_t9n__{lang}__icontains": term})
+    name_match = ProductAttribute.objects.filter(name_q, product=OuterRef("pk"), feature__idx=SYSTEM_FEATURE_NAME_IDX)
+    return Exists(name_match) | Q(real_product__sku__icontains=term) | Q(real_product__ean__icontains=term)
 
 
 def list_products(
@@ -117,11 +118,7 @@ def list_products(
 
     if search:
         lang_codes = list(channel.languages.values_list("iso2", flat=True))
-        queryset = queryset.filter(
-            _build_name_search_q(search, language_codes=[lc.lower() for lc in lang_codes] if lang_codes else None)
-            | Q(real_product__sku__icontains=search)
-            | Q(real_product__ean__icontains=search)
-        ).distinct()
+        queryset = queryset.filter(_build_search_q(search, [lc.lower() for lc in lang_codes] or None))
 
     if skus is not None:
         queryset = queryset.filter(real_product__sku__in=skus)

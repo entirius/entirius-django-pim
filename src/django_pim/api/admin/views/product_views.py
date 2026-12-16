@@ -338,7 +338,7 @@ class ProductViewSet(viewsets.ViewSet):
             ]
 
             response_data = ProductListResponse(
-                count=products_qs.count(),
+                count=paginator.page.paginator.count,
                 next=paginator.get_next_link(),
                 previous=paginator.get_previous_link(),
                 results=product_responses,
