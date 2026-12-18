@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `update_category(name_t9n=...)` (`PATCH <channel_idx>/categories/<idx>/`) no longer rewrites the url key of every
+  language from the names. A language's `url_key_t9n` is regenerated only when its name changed and its key was empty
+  or derived from the old name; the keys of other languages and hand-set keys stay as they are, so adding a German
+  name no longer changes the live English URL. `update_category(url_key_t9n=...)` sets keys per language and wins
+  over the regeneration.
+
 ## 3.12.1 — 2026-12-16
 
 ### Fixed
