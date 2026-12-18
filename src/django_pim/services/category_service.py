@@ -231,10 +231,35 @@ def create_category(
     return category
 
 
+def _derived_url_keys(category: ProductCategory, lang: str) -> set[str]:
+    """The url keys PIM would have derived from the category's current name in `lang`."""
+    name = category.name_t9n.get(lang)
+    if not name:
+        return set()
+    return {slugify(str(name)), category.generate_url_key(lang)}
+
+
+def _url_keys_after_rename(old_names: dict, new_names: dict, url_keys: dict, old_derived_keys: dict) -> dict:
+    """
+    Regenerate the url key only for a language whose name changed and whose key was empty or derived from the old
+    name. Every other key - other languages, hand-set keys - stays as it is.
+    """
+    for lang, name in new_names.items():
+        if not name or name == old_names.get(lang):
+            continue
+        current = url_keys.get(lang)
+        if not current or current in old_derived_keys.get(lang, set()):
+            url_keys[lang] = slugify(str(name))
+    return url_keys
+
+
 @transaction.atomic
 def update_category(channel_idx: str, idx: str, **fields) -> ProductCategory:
     """
     Update a category. Checks for circular parent references.
+
+    url_key_t9n: a changed name regenerates the url key of that language only, and only when its key was empty or
+    derived from the old name; other keys stay. An explicit `url_key_t9n` is merged per language and wins.
 
     Raises:
         Channel.DoesNotExist: If channel_idx does not exist
@@ -257,6 +282,9 @@ def update_category(channel_idx: str, idx: str, **fields) -> ProductCategory:
                 current = current.parent_category
             category.parent_category = new_parent
 
+    old_names = dict(category.name_t9n)
+    old_derived_keys = {lang: _derived_url_keys(category, lang) for lang in old_names}
+
     for field_name in ("name_t9n", "description_t9n", "meta_title_t9n", "meta_description_t9n", "canonical_url_t9n"):
         if field_name in fields and fields[field_name] is not None:
             setattr(category, field_name, fields[field_name])
@@ -274,8 +302,12 @@ def update_category(channel_idx: str, idx: str, **fields) -> ProductCategory:
         if field_name in fields and fields[field_name] is not None:
             setattr(category, field_name, fields[field_name])
 
-    if "name_t9n" in fields and fields.get("name_t9n"):
-        category.url_key_t9n = {lang: slugify(str(name)) for lang, name in category.name_t9n.items() if name}
+    if fields.get("name_t9n"):
+        category.url_key_t9n = _url_keys_after_rename(
+            old_names, fields["name_t9n"], dict(category.url_key_t9n), old_derived_keys
+        )
+    if fields.get("url_key_t9n"):
+        category.url_key_t9n = {**category.url_key_t9n, **fields["url_key_t9n"]}
 
     category.save()
     return category
